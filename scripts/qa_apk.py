@@ -51,7 +51,7 @@ with zipfile.ZipFile(APK) as archive:
         check(lex.get("archive_sha256")=="207c2c9066396ccec0884ac6b2de2aada6b6475fe2b5b21ef71455b84c90506e","Origem lexical diverge do hash fixado")
     if "assets/index.html" in files:
         html=archive.read("assets/index.html").decode("utf-8")
-        for marker in ('id="term-filters-panel"','id="term-filter-template"','data-field="synonyms"','data-field="lexical"','id="view-synonyms"'):
+        for marker in ('id="term-filters-panel"','id="term-filter-require"','id="term-filter-exclude"','id="term-filter-prefer"','data-kind="require"','data-kind="exclude"','data-kind="prefer"','data-field="synonyms"','data-field="lexical"','id="view-synonyms"'):
             check(marker in html,"Controle de filtro ausente do APK: "+marker)
     if "assets/style.css" in files:
         check(b".live-filters:not([open]){display:block}" in archive.read("assets/style.css"),"Acesso direto aos filtros ausente do APK")
