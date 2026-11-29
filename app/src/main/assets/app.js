@@ -289,19 +289,32 @@ const LyricReader=(()=>{
   $('lyric-larger').onclick=()=>change(1);
   render();
 })();
+// A vírgula separa termos; espaços internos preservam expressões compostas.
+function splitFilterTerms(value,normalize){
+  const seen=new Set();
+  return String(value||'').split(',').map(term=>term.trim()).filter(term=>{
+    const key=normalize(term);
+    if(!/[a-z0-9]/.test(key)||seen.has(key))return false;
+    seen.add(key);return true;
+  });
+}
 const LiveSearch=(()=>{
   const panel=$('term-filters-panel');
   const rows=$('term-filter-rows');
   const input=$('search-input');
   let timer;
   let appliedInput=null;
+  function terms(row){return splitFilterTerms(q('[data-field="term"]',row).value,OfflineAPI.normalize);}
   function readFilters(){
-    return [...rows.children].flatMap(row=>{
-      const term=q('[data-field="term"]',row).value.trim();
-      if(!/[a-z0-9]/.test(OfflineAPI.normalize(term)))return [];
-      return [{term,kind:q('[data-field="kind"]',row).value,field:q('[data-field="field"]',row).value,
-        synonyms:q('[data-field="synonyms"]',row).checked,lexical:q('[data-field="lexical"]',row).value==='full'}];
-    });
+    return [...rows.children].flatMap(row=>terms(row).map(term=>({
+      term,kind:row.dataset.kind,field:q('[data-field="field"]',row).value,
+      synonyms:q('[data-field="synonyms"]',row).checked,lexical:q('[data-field="lexical"]',row).value==='full'
+    })));
+  }
+  function validationError(active){
+    if(active.length>60)return 'Use até 60 termos no total.';
+    if(active.some(f=>f.term.length>80))return 'Cada termo pode ter até 80 caracteres.';
+    return '';
   }
   function refreshControls(){
     const active=readFilters();
@@ -310,15 +323,20 @@ const LiveSearch=(()=>{
     $('active-filter-summary').textContent=count?active.map(f=>labels[f.kind]+' '+f.term+(f.synonyms?' ≈':'')).join(' · '):'Obrigatórias, exclusões e sinônimos';
     $('term-filter-count').textContent=count?String(count):'';
     $('quick-filter-count').textContent=count?' · '+count:'';
-    $('term-filter-add').disabled=rows.children.length>=12;
-    $('term-filter-clear').disabled=!rows.children.length;
+    const error=validationError(active);
+    $('term-filter-error').textContent=error;
+    $('term-filter-error').hidden=!error;
+    $('term-filter-clear').disabled=![...rows.children].some(row=>q('[data-field="term"]',row).value||q('[data-field="synonyms"]',row).checked||q('[data-field="field"]',row).value!=='both'||q('[data-field="lexical"]',row).value!=='full');
   }
-  function add(focus=true){
-    if(rows.children.length>=12)return;
-    const row=$('term-filter-template').content.firstElementChild.cloneNode(true);
-    rows.append(row);
-    refreshControls();
-    if(focus)q('[data-field="term"]',row).focus();
+  function resetRows(){
+    for(const row of rows.children){
+      q('[data-field="term"]',row).value='';
+      q('[data-field="synonyms"]',row).checked=false;
+      q('[data-field="field"]',row).value='both';
+      q('[data-field="lexical"]',row).value='full';
+      q('.group-filter-options',row).open=false;
+      refreshPreview(row);
+    }
   }
   function run(live,filtersChanged=false){
     clearTimeout(timer);
@@ -326,6 +344,7 @@ const LiveSearch=(()=>{
     if(state.busy){timer=setTimeout(()=>run(live,filtersChanged),90);return;}
     const query=input.value.trim();
     const termFilters=readFilters();
+    if(validationError(termFilters)){refreshControls();return;}
     if(!query&&!termFilters.length){
       if(!$('results-panel').classList.contains('hidden'))clearSearchResults();
       return;
@@ -344,42 +363,37 @@ const LiveSearch=(()=>{
   $('open-term-filters').onclick=()=>{
     q('.quick-filters').open=false;
     panel.open=true;
-    if(!rows.children.length)add();
-    else q('[data-field="term"]',rows).focus();
+    q('[data-field="term"]',rows).focus();
   };
-  $('term-filter-add').onclick=()=>add();
-  $('term-filter-done').onclick=()=>{panel.open=false;panel.querySelector('summary').focus();};
-  $('term-filter-clear').onclick=()=>{rows.replaceChildren();add(false);schedule(true);};
+  $('term-filter-done').onclick=()=>{if(validationError(readFilters()))return;panel.open=false;panel.querySelector('summary').focus();};
+  $('term-filter-clear').onclick=()=>{resetRows();schedule(true);};
   function refreshPreview(row){
     if(!row)return;
     const preview=q('.term-synonym-preview',row);
-    const term=q('[data-field="term"]',row).value.trim();
+    const values=terms(row);
     const enabled=q('[data-field="synonyms"]',row).checked;
     q('[data-field="lexical"]',row).disabled=!enabled;
-    preview.hidden=!term||!enabled;
+    preview.hidden=!values.length||!enabled;
     if(!preview.hidden){
       const wide=q('[data-field="lexical"]',row).value==='full';
-      const synonyms=OfflineAPI.filterSynonyms(term,{lexical:wide});
-      q('.synonym-preview-title',preview).textContent=(wide&&!state.status?.lexical_ready?'Base ampla indisponível · ':'')+(synonyms.length?synonyms.length+' sinônimos aceitos':'Sem sinônimos disponíveis');
-      q('.synonym-preview-words',preview).textContent=synonyms.join(', ')||'Somente o termo literal.';
-      if(!synonyms.length)preview.open=false;
+      const entries=values.slice(0,60).map(term=>{
+        const synonyms=OfflineAPI.filterSynonyms(term,{lexical:wide});
+        return term+': '+(synonyms.join(', ')||'somente o termo literal');
+      });
+      q('.synonym-preview-title',preview).textContent=wide&&!state.status?.lexical_ready?'Base ampla indisponível · Sinônimos disponíveis':'Sinônimos aceitos por termo';
+      q('.synonym-preview-words',preview).textContent=entries.join('\n');
     }
   }
   rows.addEventListener('input',event=>{refreshPreview(event.target.closest('.term-filter-row'));schedule(true);});
-  rows.addEventListener('click',event=>{
-    const button=event.target.closest('[data-action="remove"]');
-    if(!button)return;
-    button.closest('.term-filter-row').remove();
-    if(!rows.children.length)add(false);
-    schedule(true);
-  });
   input.addEventListener('input',()=>schedule());
-  panel.addEventListener('toggle',()=>{if(panel.open&&!rows.children.length)add(false);});
+  resetRows();
+  panel.open=false;
+  refreshControls();
   // Busca por atalhos inicia sem usar uma pesquisa que ficou na fila da digitação.
   return {
     submit:()=>run(false),
     synonymsChanged(){[...rows.children].forEach(refreshPreview);schedule(true);},
-    clear(){clearTimeout(timer);appliedInput=null;rows.replaceChildren();panel.open=false;refreshControls();}
+    clear(){clearTimeout(timer);appliedInput=null;resetRows();panel.open=false;refreshControls();}
   };
 })();
 

@@ -118,5 +118,21 @@ function start(){
   assert.equal((await api.request('/api/status')).lexical_ready,true);
   assert.deepEqual(numbers(await search([{...peace,synonyms:true,lexical:true}])),['001','002','003','005','007']);
   assert.deepEqual(numbers(await search([{...peace,synonyms:false,lexical:true}])),['001','003','007']);
+  // Testa o parser usado nos três campos fixos e a composição com o motor real.
+  const appSource=fs.readFileSync(path.join(assets,'app.js'),'utf8');
+  const parserSource=appSource.slice(appSource.indexOf('function splitFilterTerms('),appSource.indexOf('const LiveSearch='));
+  const parse=vm.runInNewContext(parserSource+'\nsplitFilterTerms');
+  const split=value=>Array.from(parse(value,api.normalize));
+  assert.deepEqual(split(' paz, , alegria, PÁZ, vida eterna, '),['paz','alegria','vida eterna']);
+  const groups=(value,kind,synonyms=false)=>split(value).map(term=>({term,kind,synonyms,field:'lyrics'}));
+  assert.deepEqual(numbers(await search([...groups('paz, alegria','require'),...groups('gratidão','exclude')])),['001']);
+  assert.deepEqual(numbers(await search([...groups('paz','require',true),...groups('alegria','require'),...groups('gratidão','exclude')])),['001','002']);
+  assert.deepEqual(numbers(await search([...groups('paz','require'),...groups('júbilo','prefer')])),['003','001','007']);
+  // O 13º filtro deve ser aplicado (antes era descartado pelo limite de 12).
+  assert.equal((await search([...Array.from({length:12},()=>filter('alegria')),filter('alegria',{kind:'exclude'})])).total,0);
+  const markup=fs.readFileSync(path.join(assets,'index.html'),'utf8');
+  assert.equal((markup.match(/class="term-filter-row grouped-term-filter"/g)||[]).length,3);
+  assert.ok(!/id="term-filters-panel"[^>]*\bopen\b/.test(markup));
+  assert.ok(!markup.includes('id="term-filter-add"'));
   console.log('Filtros ao vivo: termo exato, sinônimos independentes, escopo, exclusão, preferência, número e paginação aprovados.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

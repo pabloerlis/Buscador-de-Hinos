@@ -77,32 +77,48 @@
       <details id="term-filters-panel" class="live-filters">
         <summary><span class="filter-summary-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h8"/><path d="m16 17 2 2 4-4"/></svg></span><span class="filter-summary-text">Filtros de palavras<small id="active-filter-summary">Obrigatórias, exclusões e sinônimos</small></span><span id="term-filter-count"></span><svg class="filter-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="live-filters-body">
-          <div id="term-filter-rows"></div>
+          <p class="group-filter-hint">Separe palavras ou expressões por vírgula.</p>
+          <div id="term-filter-rows">
+            <div class="term-filter-row grouped-term-filter" data-kind="require">
+              <label class="filter-kind-label" for="term-filter-require">Exigir</label>
+              <label class="term-synonym"><input data-field="synonyms" type="checkbox"> Aceitar sinônimos</label>
+              <textarea id="term-filter-require" data-field="term" rows="2" placeholder="Ex.: Jesus, salvação" spellcheck="false"></textarea>
+              <details class="group-filter-options">
+                <summary>Opções e sinônimos aceitos</summary>
+                <select data-field="field" aria-label="Onde procurar — Exigir"><option value="both">Título e letra</option><option value="title">Só no título</option><option value="lyrics">Só na letra</option></select>
+                <select data-field="lexical" aria-label="Fonte dos sinônimos — Exigir" disabled><option value="full">Base lexical completa + pessoal</option><option value="curated">Apenas curados + pessoais</option></select>
+                <div class="term-synonym-preview" hidden><strong class="synonym-preview-title"></strong><div class="synonym-preview-words"></div></div>
+              </details>
+            </div>
+            <div class="term-filter-row grouped-term-filter" data-kind="exclude">
+              <label class="filter-kind-label" for="term-filter-exclude">Excluir</label>
+              <label class="term-synonym"><input data-field="synonyms" type="checkbox"> Aceitar sinônimos</label>
+              <textarea id="term-filter-exclude" data-field="term" rows="2" placeholder="Ex.: Natal, nascimento" spellcheck="false"></textarea>
+              <details class="group-filter-options">
+                <summary>Opções e sinônimos aceitos</summary>
+                <select data-field="field" aria-label="Onde procurar — Excluir"><option value="both">Título e letra</option><option value="title">Só no título</option><option value="lyrics">Só na letra</option></select>
+                <select data-field="lexical" aria-label="Fonte dos sinônimos — Excluir" disabled><option value="full">Base lexical completa + pessoal</option><option value="curated">Apenas curados + pessoais</option></select>
+                <div class="term-synonym-preview" hidden><strong class="synonym-preview-title"></strong><div class="synonym-preview-words"></div></div>
+              </details>
+            </div>
+            <div class="term-filter-row grouped-term-filter" data-kind="prefer">
+              <label class="filter-kind-label" for="term-filter-prefer">Preferir</label>
+              <label class="term-synonym"><input data-field="synonyms" type="checkbox"> Aceitar sinônimos</label>
+              <textarea id="term-filter-prefer" data-field="term" rows="2" placeholder="Ex.: cruz, vida eterna" spellcheck="false"></textarea>
+              <details class="group-filter-options">
+                <summary>Opções e sinônimos aceitos</summary>
+                <select data-field="field" aria-label="Onde procurar — Preferir"><option value="both">Título e letra</option><option value="title">Só no título</option><option value="lyrics">Só na letra</option></select>
+                <select data-field="lexical" aria-label="Fonte dos sinônimos — Preferir" disabled><option value="full">Base lexical completa + pessoal</option><option value="curated">Apenas curados + pessoais</option></select>
+                <div class="term-synonym-preview" hidden><strong class="synonym-preview-title"></strong><div class="synonym-preview-words"></div></div>
+              </details>
+            </div>
+          </div>
+          <p id="term-filter-error" class="group-filter-error" role="status" hidden></p>
           <div class="live-filters-actions">
-            <button id="term-filter-add" class="secondary-btn" type="button">+ Termo</button>
             <button id="term-filter-clear" class="text-action" type="button">Limpar</button><button id="term-filter-done" class="primary-btn" type="button">Concluir</button>
           </div>
         </div>
       </details>
-      <template id="term-filter-template">
-        <div class="term-filter-row">
-          <select data-field="kind" aria-label="Tipo de filtro">
-            <option value="require">Exigir</option>
-            <option value="exclude">Excluir</option>
-            <option value="prefer">Preferir</option>
-          </select>
-          <input data-field="term" type="text" maxlength="80" aria-label="Palavra ou trecho" placeholder="Palavra ou trecho">
-          <button data-action="remove" class="icon-button" type="button" aria-label="Remover termo">×</button>
-          <label class="term-synonym"><input data-field="synonyms" type="checkbox"> Aceitar sinônimos</label>
-          <select data-field="field" aria-label="Onde procurar">
-            <option value="both">Título e letra</option>
-            <option value="title">Só no título</option>
-            <option value="lyrics">Só na letra</option>
-          </select>
-          <select data-field="lexical" aria-label="Fonte dos sinônimos" disabled><option value="full">Base lexical completa + pessoal</option><option value="curated">Apenas curados + pessoais</option></select>
-          <details class="term-synonym-preview" hidden><summary class="synonym-preview-title">Sinônimos aceitos</summary><div class="synonym-preview-words"></div></details>
-        </div>
-      </template>
       <section class="main-content" aria-label="Pesquisa e resultados">
         <div id="upgrade-panel" class="import-panel hidden" role="region" aria-label="Ampliar biblioteca de hinos">
           <div class="import-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg></div>

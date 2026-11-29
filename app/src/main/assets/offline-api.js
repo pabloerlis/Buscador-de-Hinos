@@ -657,7 +657,7 @@ const OfflineAPI = (() => {
   }
   function searchFilters(source){
     if(!Array.isArray(source))return [];
-    return source.slice(0,12).flatMap(filter=>{
+    return source.slice(0,60).flatMap(filter=>{
       const term=typeof filter?.term==='string'?normalizeLyrics(filter.term.slice(0,80)):'';
       if(!term)return [];
       const kind=['require','exclude','prefer'].includes(filter.kind)?filter.kind:'require';

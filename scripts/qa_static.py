@@ -46,7 +46,7 @@ require("about-app" in page.ids, "Configurações sem seção Sobre")
 for element in ("about-developer", "about-version", "about-code", "about-commit", "about-date"):
     require(element in page.ids, "Campo Sobre ausente: " + element)
 
-for element in ("term-filters-panel", "term-filter-template", "term-filter-rows", "term-filter-add", "view-synonyms"):
+for element in ("term-filters-panel", "term-filter-rows", "term-filter-require", "term-filter-exclude", "term-filter-prefer", "view-synonyms"):
     require(element in page.ids, "Filtro de palavras ausente: " + element)
 for field in ("kind", "term", "synonyms", "field", "lexical"):
     require('data-field="' + field + '"' in html, "Controle ausente: " + field)
