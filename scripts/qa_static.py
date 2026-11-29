@@ -48,7 +48,9 @@ for element in ("about-developer", "about-version", "about-code", "about-commit"
 
 for element in ("term-filters-panel", "term-filter-rows", "term-filter-require", "term-filter-exclude", "term-filter-prefer", "view-synonyms"):
     require(element in page.ids, "Filtro de palavras ausente: " + element)
-for field in ("kind", "term", "synonyms", "field", "lexical"):
+for kind in ("require", "exclude", "prefer"):
+    require('data-kind="' + kind + '"' in html, "Grupo fixo ausente: " + kind)
+for field in ("term", "synonyms", "field", "lexical"):
     require('data-field="' + field + '"' in html, "Controle ausente: " + field)
 require("lexical-pt.js" in page.js, "Motor lexical ausente da interface")
 for path in (ASSETS/"app.js", ASSETS/"index.html", ASSETS/"style.css", ASSETS/"appearance.css", ROOT/"app/build.gradle", ROOT/"app/src/main/java/br/com/buscadordehinos/app/MainActivity.java"):
