@@ -52,6 +52,14 @@ const search=(overrides={})=>api.request('/api/search',{query:'xilofonista',vect
  assert.equal((await search()).vector_evaluated,false);
  corrupt=false;
  assert.equal((await api.request('/api/vector/refresh')).count,3);
+ await api.request('/api/import',{data:{name:'Coletânea ICM 2027',songs:songs.map((s,i)=>({...s,categories:[i===1?'Louvor':'Clamor']}))}});
+ const before=await api.request('/api/search',{query:'paz',settings:{collections:{principal:false},officialCategories:['Clamor'],categoryStage:'pre'}});
+ assert.ok(before.results.length>0);assert.ok(before.results.every(h=>h.official_categories.includes('Clamor')));
+ const after=await api.request('/api/search',{query:'paz',settings:{collections:{principal:false},officialCategories:['Clamor'],categoryStage:'post'}});
+ assert.ok(after.results.length>0);assert.ok(after.results.every(h=>h.official_categories.includes('Clamor')));
+ const none=await api.request('/api/search',{query:'paz',settings:{officialCategories:[]}});
+ assert.equal(none.total,0);
+ const counts=await api.request('/api/status');assert.equal(counts.official_category_counts.Clamor,2);
  await api.request('/api/vector/clear');
  assert.equal((await search()).vector_evaluated,false);
  console.log('Harrier ranking: contribuição real, 1024D, filtros, modos, referência bíblica, integridade e fallback aprovados (vetores de fixture).');

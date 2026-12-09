@@ -62,11 +62,20 @@
           <details class="quick-filters"><summary aria-label="Filtros de coleções e ordem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="10" cy="17" r="2" fill="white"/></svg>Coleções<span id="quick-filter-count"></span></summary>
           <div class="filter-panel">
           <div class="collection-quick" id="quick-collections" aria-label="Filtrar coleções">
+            <label><input type="checkbox" data-collection="icm2027" checked> Coletânea ICM 2027 <small id="quick-count-icm2027">—</small></label>
             <label><input type="checkbox" data-collection="principal" checked> Coletânea 2018 <small id="quick-count-principal">—</small></label>
             <label><input type="checkbox" data-collection="avulsos" checked> Avulsos <small id="quick-count-avulsos">—</small></label>
             <label><input type="checkbox" data-collection="cia" checked> CIA <small id="quick-count-cia">—</small></label>
             <label><input type="checkbox" data-collection="pessoal" checked> Pessoal <small id="quick-count-pessoal">—</small></label>
           </div>
+          <details id="official-category-panel">
+            <summary>Categorias ICM 2027 · <span id="category-summary">Todas</span></summary>
+            <label class="setting-check" for="category-stage">Aplicar filtro</label>
+            <select id="category-stage" aria-label="Momento do filtro oficial"><option value="pre">Antes da busca semântica</option><option value="post">Depois do ranking semântico</option></select>
+            <p class="subtle-note">Marque uma ou mais categorias oficiais. Avulsos, CIA e outros hinos sem categoria oficial podem ser incluídos separadamente.</p>
+            <div class="settings-actions"><button id="category-all" class="secondary-btn" type="button">Todas</button><button id="category-none" class="secondary-btn" type="button">Limpar seleção</button></div>
+            <div id="official-category-list" style="max-height:40vh;overflow:auto"></div>
+          </details>
           <button id="open-term-filters" class="text-action term-filters-link" type="button">Abrir filtros de palavras</button>
           <label class="quick-rank"><input id="quick-context-rank" type="checkbox"> Ordem contextual <small>Experimental</small></label>
           </div>
@@ -392,6 +401,7 @@
       <section class="semantic-settings" aria-label="Coleções e importação">
         <div class="setting-section-heading"><h3>Biblioteca unificada</h3><span class="local-badge">Offline</span></div>
         <p class="subtle-note">Escolha onde pesquisar. Hinos idênticos em várias coleções aparecem uma única vez, preservando suas referências de origem.</p>
+        <label class="setting-check"><input id="collection-icm2027" type="checkbox" checked> Coletânea ICM 2027 <small id="count-icm2027"></small></label>
         <label class="setting-check"><input id="collection-principal" type="checkbox" checked> Coletânea 2018 <small id="count-principal"></small></label>
         <label class="setting-check"><input id="collection-avulsos" type="checkbox" checked> Avulsos 2018 <small id="count-avulsos"></small></label>
         <label class="setting-check"><input id="collection-cia" type="checkbox" checked> Crianças, Intermediários e Adolescentes — CIA 2018 <small id="count-cia"></small></label>

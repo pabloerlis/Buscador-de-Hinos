@@ -25,11 +25,12 @@ async function refreshStatus(){
   $('settings-count').textContent=result.hymn_count;
   RepertoireUI.renderManagement().catch(error=>console.warn('Repertório:',error.message));
   $('settings-collection-counts').textContent=Object.entries(result.collections||{}).filter(([,count])=>count>0).map(([id,count])=>id+': '+count).join(' · ')||'Nenhuma';
-  for(const id of ['principal','avulsos','cia','pessoal']){
+  for(const id of ['icm2027','principal','avulsos','cia','pessoal']){
     const count=(result.collections||{})[id]||0;
     $('count-'+id).textContent='('+count+')';
     $('quick-count-'+id).textContent=count||'';
   }
+  CategoryFilters.render();
   $('settings-vectors').textContent=result.semantic_ready?`${result.semantic_topics} temas locais`:'Não carregada';
   $('settings-stories').textContent=result.story_ready?`${result.story_count} narrativas locais`:'Não carregada';
   $('settings-scripture').textContent=result.scripture_ready?`${result.scripture_books} livros · Bíblia Livre`:'Indisponível';
@@ -67,7 +68,7 @@ function resultCard(hymn,{unlearned=false}={}){
     <button class="view-btn" data-hymn-id="${Number(hymn.id)}" type="button">
       <span class="result-index" aria-label="${hymn.number?'Hino '+number:'Hino sem número'}">${number}</span>
       <span class="result-identity"><span class="hymn-number">${escapeHTML(hymn.collection||'Importados')}</span>
-        <span class="result-name">${escapeHTML(hymn.title)}</span>${filterLabel?`<span class="filter-evidence-line" title="${escapeHTML(filterLabel)}">${escapeHTML(filterLabel)}</span>`:''}${hymn.vector_points>0?`<span class="harrier-evidence" title="Similaridade de cosseno, não probabilidade">Harrier · +${Number(hymn.vector_points).toFixed(1)} pontos</span>`:''}</span>
+        <span class="result-name">${escapeHTML(hymn.title)}</span>${hymn.official_categories?.length?`<span class="filter-evidence-line">${escapeHTML(hymn.official_categories.join(' · '))}</span>`:''}${filterLabel?`<span class="filter-evidence-line" title="${escapeHTML(filterLabel)}">${escapeHTML(filterLabel)}</span>`:''}${hymn.vector_points>0?`<span class="harrier-evidence" title="Similaridade de cosseno, não probabilidade">Harrier · +${Number(hymn.vector_points).toFixed(1)} pontos</span>`:''}</span>
       ${hymn.match_type==='filtro'?'':`<span class="relevance" title="Afinidade estimada"><strong>${score}%</strong><span class="sr-only"> de afinidade</span></span>`}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
     </button>
@@ -411,7 +412,7 @@ const SearchPreferences=(()=>{
     }
     $('quick-context-rank').checked=cfg.contextRerank;
     $('rec-weight-value').textContent=cfg.recWeight+'%';$('semantic-power-value').textContent=cfg.strength+'%';$('min-affinity-value').textContent=cfg.minAffinity+'%';
-    for(const id of ['principal','avulsos','cia','pessoal']){
+    for(const id of ['icm2027','principal','avulsos','cia','pessoal']){
       $('collection-'+id).checked=cfg.collections[id]!==false;
       const quick=document.querySelector('[data-collection="'+id+'"]');if(quick)quick.checked=cfg.collections[id]!==false;
     }
@@ -421,7 +422,7 @@ const SearchPreferences=(()=>{
     for(const [key,id] of Object.entries(ids)){
       const input=$(id);options[key]=input.type==='checkbox'?input.checked:input.type==='range'||key==='pageSize'||key==='bibleDepth'?Number(input.value):input.value;
     }
-    options.collections=Object.fromEntries(['principal','avulsos','cia','pessoal'].map(id=>[id,$('collection-'+id).checked]));
+    options.collections=Object.fromEntries(['icm2027','principal','avulsos','cia','pessoal'].map(id=>[id,$('collection-'+id).checked]));
     if(!window.NativeHarrierPackage)options.vectorMode='off';
     return OfflineAPI.searchOptions(options);
   }
@@ -453,6 +454,38 @@ const SearchPreferences=(()=>{
   };
   fill();
   return {refreshSearch};
+})();
+
+const CategoryFilters=(()=>{
+  const labels=OfflineAPI.officialCategories(),list=$('official-category-list');
+  function render(){
+    const selected=state.searchSettings.officialCategories;
+    const counts=state.status?.official_category_counts||{};
+    list.replaceChildren();
+    for(const label of labels){
+      const row=document.createElement('label'),check=document.createElement('input');
+      check.type='checkbox';check.checked=selected===null||selected.includes(label);
+      check.value=label;row.className='setting-check';row.append(check,document.createTextNode(' '+label+' ('+(counts[label]||0)+')'));list.append(row);
+    }
+    $('category-stage').value=state.searchSettings.categoryStage;
+    $('category-summary').textContent=selected===null?'Todas':selected.length+' selecionadas';
+  }
+  let timer;
+  function apply(selected){
+    state.searchSettings.officialCategories=selected;
+    state.searchSettings.categoryStage=$('category-stage').value;
+    localStorage.setItem('hinos-search-preferences-v15',JSON.stringify(state.searchSettings));
+    render();
+    clearTimeout(timer);
+    const refresh=()=>{if(state.busy){timer=setTimeout(refresh,90);return;}SearchPreferences.refreshSearch();};
+    timer=setTimeout(refresh,100);
+  }
+  list.addEventListener('change',()=>apply([...list.querySelectorAll('input:checked')].map(el=>el.value)));
+  $('category-all').onclick=()=>apply(null);
+  $('category-none').onclick=()=>apply([]);
+  $('category-stage').onchange=()=>apply(state.searchSettings.officialCategories);
+  $('settings-search-reset').addEventListener('click',render);
+  render();return {render};
 })();
 
 const AppTabs=(()=>{

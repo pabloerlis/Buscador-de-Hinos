@@ -81,15 +81,15 @@ const HarrierIndex=(()=>{
     }
     function status(){return {ready:vectors.size>0,count:vectors.size,total,source_count:records.size,dimension:DIM,
       model:'Harrier 600M Q4F16',revision:REV};}
-    function topForQuery(value,limit=100){
+    function topForQuery(value,limit=100,allowedIds=null){
       const q=normalizeQuery(value);
       if(!q)return [];
-      return Array.from(vectors,([id,segments])=>({id,similarity:Math.max(...segments.map(v=>dot(v,q)))}))
+      return Array.from(vectors).filter(([id])=>allowedIds===null||allowedIds.has(id)).map(([id,segments])=>({id,similarity:Math.max(...segments.map(v=>dot(v,q)))}))
         .sort((a,b)=>b.similarity-a.similarity||a.id-b.id).slice(0,limitCount(limit));
     }
-    function topForHymn(id,limit=60){
+    function topForHymn(id,limit=60,allowedIds=null){
       const anchor=vectors.get(Number(id));if(!anchor)return [];
-      return Array.from(vectors).filter(([other])=>other!==Number(id)).map(([other,segments])=>{
+      return Array.from(vectors).filter(([other])=>other!==Number(id)&&(allowedIds===null||allowedIds.has(other))).map(([other,segments])=>{
         let similarity=-1;for(const a of anchor)for(const b of segments)similarity=Math.max(similarity,dot(a,b));
         return {id:other,similarity};
       }).sort((a,b)=>b.similarity-a.similarity||a.id-b.id).slice(0,limitCount(limit));

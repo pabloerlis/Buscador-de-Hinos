@@ -90,6 +90,7 @@ const RecommendationEngine = (() => {
       const output=[];
       for(const other of docs){
         if(blocked.has(other.song.id))continue;
+        if(settings.allowedIds&&!settings.allowedIds.has(other.song.id))continue;
         if(settings.allowed&&!((other.song.collections||[]).some(key=>settings.allowed[key]!==false)))continue;
         const s=similarity(anchor,other);
         const hasEvidence=s.commonStories.length>0||s.commonThemes.length>0||s.commonWords.length>=2;

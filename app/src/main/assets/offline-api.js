@@ -37,10 +37,11 @@ const OfflineAPI = (() => {
   const yieldThread = () => new Promise(resolve=>setTimeout(resolve,0));
   let hymns=[];
   let metadata={collection:'',edition:'',hymn_count:0};
-  const COLLECTIONS={principal:'Coletânea 2018',avulsos:'Avulsos 2018',cia:'CIA 2018',pessoal:'Importados'};
+  const COLLECTIONS={icm2027:'Coletânea ICM 2027',principal:'Coletânea 2018',avulsos:'Avulsos 2018',cia:'CIA 2018',pessoal:'Importados'};
   const COLLECTION_IDS=Object.keys(COLLECTIONS);
   function collectionId(name){
     const n=normalize(name);
+    if(/(?:coletanea|coletania).*2027/.test(n))return 'icm2027';
     if(/(?:coletanea|coletania).*2018|principal/.test(n))return 'principal';
     if(/(?:^|\s)(?:cia|cias)(?:\s|$)|criancas|intermediarios|adolescentes/.test(n))return 'cia';
     if(/avulsos?/.test(n))return 'avulsos';
@@ -48,7 +49,28 @@ const OfflineAPI = (() => {
   }
   function collectionName(id){return COLLECTIONS[id]||COLLECTIONS.pessoal;}
   function collectionIds(song){return Array.isArray(song.collections)&&song.collections.length?song.collections:[collectionId(song.collection||'')];}
-  function collectionEnabled(song,opts){return collectionIds(song).some(id=>opts.collections[id]!==false);}
+  const OFFICIAL_CATEGORIES=["Clamor","Oração","Comunhão com o Senhor","Dedicação e Consagração","Servir o Senhor","Vida com Jesus","Amor","Morte e Ressurreição","Salvação","Convite para a Salvação","Consolo e Encorajamento","Santificação e Espírito Santo","Volta de Jesus","Eternidade","Louvor","Adoração e Exaltação do Senhor","Ação de Graças","A Obra do Espírito","Comunhão no Corpo","Evangelização","Cultos Especiais (Ceia, Consagração de Templo)","Corinhos","Corinhos de Clamor","Casamento","Sepultamento","Verso da Capa"];
+  const UNCATEGORIZED='Sem classificação oficial';
+  function officialCategories(raw){
+    const values=Array.isArray(raw)?raw:typeof raw==='string'?[raw]:[];
+    return OFFICIAL_CATEGORIES.filter(label=>values.some(value=>normalize(String(value))===normalize(label)));
+  }
+  function referenceCategories(ref){return ref.id==='icm2027'?officialCategories(ref.categories):[];}
+  function categoryEnabled(ref,opts){
+    if(opts.officialCategories===null)return true;
+    const categories=referenceCategories(ref);
+    return categories.length?categories.some(c=>opts.officialCategories.includes(c)):opts.officialCategories.includes(UNCATEGORIZED);
+  }
+  function enabledRef(ref,opts,applyCategory=true){return opts.collections[ref.id]!==false&&(!applyCategory||categoryEnabled(ref,opts));}
+  function collectionEnabled(song,opts,applyCategory=true){return song.collectionRefs.some(ref=>enabledRef(ref,opts,applyCategory));}
+  function categoryCounts(){
+    const counts=Object.fromEntries([...OFFICIAL_CATEGORIES,UNCATEGORIZED].map(c=>[c,0]));
+    for(const song of hymns){
+      const categories=new Set(song.collectionRefs.flatMap(ref=>{const c=referenceCategories(ref);return c.length?c:[UNCATEGORIZED];}));
+      for(const category of categories)counts[category]++;
+    }
+    return counts;
+  }
   function normalizeLyrics(value){return normalize(value).replace(/[^a-z0-9]+/g,' ').trim();}
   function populateReferences(song){
     const id=collectionId(song.collection||'');song.collections=collectionIds(song);
@@ -73,7 +95,7 @@ const OfflineAPI = (() => {
   let bridge=null;
   let lexicalPT=null;
   let queryRankingCache=new Map();
-  const DEFAULT_SEARCH={collections:{principal:true,avulsos:true,cia:true,pessoal:true},vectorMode:'off',mode:'balanced',strength:75,narratives:true,related:true,minAffinity:0,pageSize:5,showReasons:true,showConcepts:true,scripture:true,bridge:true,bibleGraph:true,bibleLinks:true,bibleDepth:1,contextRerank:false,customAliases:{},recWeight:65,recCount:5,recContext:true,recAvoidVisited:true,recBreakdown:true};
+  const DEFAULT_SEARCH={officialCategories:null,categoryStage:'pre',collections:{icm2027:true,principal:true,avulsos:true,cia:true,pessoal:true},vectorMode:'off',mode:'balanced',strength:75,narratives:true,related:true,minAffinity:0,pageSize:5,showReasons:true,showConcepts:true,scripture:true,bridge:true,bibleGraph:true,bibleLinks:true,bibleDepth:1,contextRerank:false,customAliases:{},recWeight:65,recCount:5,recContext:true,recAvoidVisited:true,recBreakdown:true};
   const validStoryId=id=>/^[a-z0-9_]{2,45}$/.test(id)&&!Object.prototype.hasOwnProperty.call(Object.prototype,id);
   function searchOptions(raw){
     const p=raw&&typeof raw==='object'?raw:{};
@@ -86,7 +108,7 @@ const OfflineAPI = (() => {
       }
     }
     const collections=Object.fromEntries(COLLECTION_IDS.map(id=>[id,p.collections?.[id]!==false]));
-    return {collections,vectorMode:['balanced','strong','off'].includes(p.vectorMode)?p.vectorMode:DEFAULT_SEARCH.vectorMode,mode:['balanced','literal','context'].includes(p.mode)?p.mode:DEFAULT_SEARCH.mode,
+    return {collections,officialCategories:Array.isArray(p.officialCategories)?[...officialCategories(p.officialCategories),...(p.officialCategories.includes(UNCATEGORIZED)?[UNCATEGORIZED]:[])]:null,categoryStage:p.categoryStage==='post'?'post':'pre',vectorMode:['balanced','strong','off'].includes(p.vectorMode)?p.vectorMode:DEFAULT_SEARCH.vectorMode,mode:['balanced','literal','context'].includes(p.mode)?p.mode:DEFAULT_SEARCH.mode,
       strength:clamp(p.strength,0,100,75),narratives:p.narratives!==false,
       related:p.related!==false,minAffinity:clamp(p.minAffinity,0,90,0),
       pageSize:[5,10].includes(Number(p.pageSize))?Number(p.pageSize):5,
@@ -467,7 +489,7 @@ const OfflineAPI = (() => {
       const key=normalizeLyrics(song.lyrics);
       if(key.length>=75&&!exact.has(key))exact.set(key,song);
     }
-    const additions={principal:0,avulsos:0,cia:0,pessoal:0};
+    const additions={icm2027:0,principal:0,avulsos:0,cia:0,pessoal:0};
     let duplicates=0,processed=0;
     for(const group of groups){
       const collection=String(group.name||'Importados');
@@ -478,20 +500,22 @@ const OfflineAPI = (() => {
         if(!parsed.title||!lyrics)continue;
         let number=raw.number??raw.numero;
         number=number!==undefined&&number!==null&&/^\d+$/.test(String(number))?String(number).padStart(3,'0'):parsed.number;
+        const categories=id==='icm2027'?officialCategories(raw.categories??raw.category):[];
         const key=normalizeLyrics(lyrics);let song=key.length>=75?exact.get(key):null;
         // A mesma letra não cria dois resultados: conservamos TODAS as referências de origem.
         if(song){
           duplicates++;
           if(!song.collections.includes(id))song.collections.push(id);
-          if(!song.collectionRefs.some(ref=>ref.id===id&&String(ref.number||'')===String(number||'')))
-            song.collectionRefs.push({id,name:collection,number,edition});
+          const existing=song.collectionRefs.find(ref=>ref.id===id&&String(ref.number||'')===String(number||''));
+          if(!existing)song.collectionRefs.push({id,name:collection,number,edition,categories});
+          else if(id==='icm2027')existing.categories=categories;
         }else{
           const searchable=normalize(parsed.title+' '+lyrics),titleNorm=normalize(parsed.title);
           const semantic_profile=semantic?semantic.indexHymn(parsed.title,lyrics):[];
           const topics=semantic?semantic_profile.slice(0,12).map(t=>t.label):themes(parsed.title+' '+lyrics);
           const story_profile=narratives?narratives.indexHymn(parsed.title,lyrics):[];
           song={id:next.length+1,number,title:parsed.title,lyrics,collection,edition,collections:[id],
-            collectionRefs:[{id,name:collection,number,edition}],searchable,titleNorm,topics,semantic_profile,story_profile};
+            collectionRefs:[{id,name:collection,number,edition,categories}],searchable,titleNorm,topics,semantic_profile,story_profile};
           next.push(song);additions[id]++;
           if(key.length>=75)exact.set(key,song);
         }
@@ -799,11 +823,13 @@ const OfflineAPI = (() => {
       !scripture&&!isBiblicalRef&&!storyIntent?.matches.length;
     const passageTopics=new Set(usePassages?intent?.direct.map(topic=>topic.id):[]);
     const vectorEnabled=opts.vectorMode!=='off' && opts.mode!=='literal' && !numberMatch && !filterOnly && !isBiblicalRef && !quoted.length && typeof VectorIndex!=='undefined' && VectorIndex.status().ready && payload?.vector_model==='harrier-600m-q4f16' && VectorIndex.checkQuery(payload?.vector_query);
-    const vectorHits=vectorEnabled?VectorIndex.topForQuery(payload.vector_query,100):[];
+    const pre=opts.categoryStage==='pre';
+    const allowedIds=new Set(hymns.filter(song=>collectionEnabled(song,opts,pre)).map(song=>song.id));
+    const vectorHits=vectorEnabled?VectorIndex.topForQuery(payload.vector_query,100,allowedIds):[];
     const vectorScores=new Map(vectorHits.map(h=>[h.id,h.similarity]));
     const ranked=[];
     for(const song of (graphCtx||quoted.length||filterOnly?hymns:candidateSongs(numberMatch,lexicalCandidates,intent,storyIntent,vectorHits,exactTitles))){
-      if(!collectionEnabled(song,opts))continue;
+      if(!allowedIds.has(song.id))continue;
       const indexedText=searchTexts.get(song.id);
       const {title,lyrics,titleWords,words}=indexedText;
       const matchesText=term=>hasWord(title,term)||hasWord(lyrics,term);
@@ -815,7 +841,7 @@ const OfflineAPI = (() => {
       if(requiredCriteria.some(criterion=>!matchesCriterion(criterion)))continue;
       if(excludedCriteria.some(matchesCriterion))continue;
       const namedCollection=numberMatch?.[1]?collectionId(numberMatch[1]):null;
-      if(numberMatch&&!song.collectionRefs.some(ref=>Number(ref.number)===Number(numberMatch[2]) && (!namedCollection||ref.id===namedCollection) && opts.collections[ref.id]!==false))continue;
+      if(numberMatch&&!song.collectionRefs.some(ref=>Number(ref.number)===Number(numberMatch[2]) && (!namedCollection||ref.id===namedCollection) && enabledRef(ref,opts,pre)))continue;
       let score=0,vectorPoints=0;const evidence=[],spelling=[];let semanticResult=null,storyResult=null,graphResult=null;
       if(numberMatch){
         if(!song.collectionRefs.some(ref=>Number(ref.number)===Number(numberMatch[2])))continue;
@@ -888,8 +914,9 @@ const OfflineAPI = (() => {
       const percent=percentage(score,!!numberMatch);
       if(!filterOnly&&percent<opts.minAffinity)continue;
       const explanations=[...(graphResult?.reasons||[]),...(storyResult?.reasons||[]),...(semanticResult?.proof||[])].slice(0,3);
-      const selectedRef=numberMatch? song.collectionRefs.find(ref=>Number(ref.number)===Number(numberMatch[2])&&(!namedCollection||ref.id===namedCollection)) : song.collectionRefs.find(ref=>opts.collections[ref.id]!==false);
-      ranked.push({id:song.id,number:selectedRef?.number||song.number,title:song.title,collection:selectedRef?.name||song.collection,collection_ids:song.collections.slice(),edition:selectedRef?.edition||song.edition,
+      const matchRef=ref=>!numberMatch||(Number(ref.number)===Number(numberMatch[2])&&(!namedCollection||ref.id===namedCollection));
+      const selectedRef=song.collectionRefs.find(ref=>ref.id==='icm2027'&&matchRef(ref)&&enabledRef(ref,opts,true))||song.collectionRefs.find(ref=>matchRef(ref)&&enabledRef(ref,opts,true))||song.collectionRefs.find(ref=>matchRef(ref)&&enabledRef(ref,opts,false));
+      ranked.push({id:song.id,number:selectedRef?.number||song.number,title:song.title,collection:selectedRef?.name||song.collection,collection_ids:song.collections.slice(),edition:selectedRef?.edition||song.edition,official_categories:referenceCategories(selectedRef||{}),
         topics:[...new Set([...(graphResult?.matched||[]),...(storyResult?.matched||[]),...song.topics])].slice(0,7),
         spelling,sharedPassage,cues:[...requiredCriteria.flatMap(criterion=>matchesTopic(criterion)?.evidence||[]),
           ...(graphResult?.cues||[]),...(storyResult?.cues||[]),...(semanticResult?.cues||[])],
@@ -926,6 +953,15 @@ const OfflineAPI = (() => {
           (b._contextOrder??b.relevance_score)-(a._contextOrder??a.relevance_score)||compareRanking(a,b));
         contextReranked=finalists.some((hit,index)=>hit.id!==ranked[index].id);
         ranked.splice(0,finalists.length,...finalists);
+      }
+    }
+    // Pós-filtro: após o ranking global e o reranking contextual.
+    if(!pre&&opts.officialCategories!==null){
+      const number=numberMatch?Number(numberMatch[2]):null;
+      const named=numberMatch?.[1]?collectionId(numberMatch[1]):null;
+      for(let j=ranked.length-1;j>=0;j--){
+        const song=hymns[ranked[j].id-1];
+        if(!song.collectionRefs.some(ref=>enabledRef(ref,opts,true)&&(!numberMatch||(Number(ref.number)===number&&(!named||ref.id===named)))))ranked.splice(j,1);
       }
     }
     // O hino não aprendido continua no ranking e mantém sua afinidade.
@@ -972,7 +1008,7 @@ const OfflineAPI = (() => {
   }
   function queryRanking(query,opts){
     if(!query||!query.trim()||/^(?:hino\s*)?\d{1,4}$/i.test(query.trim()))return new Map();
-    const key=JSON.stringify([query,opts.mode,opts.strength,opts.narratives,opts.related,opts.customAliases,opts.collections,opts.vectorMode,opts.contextRerank]);
+    const key=JSON.stringify([query,opts.mode,opts.strength,opts.narratives,opts.related,opts.customAliases,opts.collections,opts.officialCategories,opts.categoryStage,opts.vectorMode,opts.contextRerank]);
     if(queryRankingCache.has(key))return queryRankingCache.get(key);
     const ranked=search({query,page:1,parsed_query:true,settings:{...opts,minAffinity:0},_forRecommendations:true});
     const scores=new Map(ranked._fullRanked.map(x=>[x.id,x.relevance_percent]));
@@ -989,14 +1025,14 @@ const OfflineAPI = (() => {
     const notLearnedIds=new Set(RepertoireStore.marked(hymns).map(h=>h.id));
     const results=recommender.recommend({id:Number(payload?.hymn_id),originalRanks:rootScores,
       activeRanks:activeScores,originalQuery:root,visited,
-      settings:{weight:opts.recWeight,count:opts.recCount,keepContext:opts.recContext,skipVisited:opts.recAvoidVisited,allowed:opts.collections,notLearnedIds}});
+      settings:{weight:opts.recWeight,count:opts.recCount,keepContext:opts.recContext,skipVisited:opts.recAvoidVisited,allowed:opts.collections,allowedIds:new Set(hymns.filter(song=>collectionEnabled(song,opts)).map(song=>song.id)),notLearnedIds}});
     for(const item of results.results){
       const song=hymns[item.id-1];
-      const ref=song?.collectionRefs?.find(r=>opts.collections[r.id]!==false);
+      const ref=song?.collectionRefs?.find(r=>enabledRef(r,opts));
       if(ref){item.collection=ref.name;item.number=ref.number||song.number;}
     }
     if(opts.vectorMode!=='off'&&typeof VectorIndex!=='undefined'&&VectorIndex.status().ready){
-      const vectorHits=VectorIndex.topForHymn(Number(payload?.hymn_id),45);
+      const vectorHits=VectorIndex.topForHymn(Number(payload?.hymn_id),45,new Set(hymns.filter(song=>collectionEnabled(song,opts)).map(song=>song.id)));
       const byId=new Map(results.results.map(x=>[x.id,x]));
       const blocked=new Set(opts.recAvoidVisited?visited.map(Number):[]);
       blocked.add(Number(payload?.hymn_id));
@@ -1013,7 +1049,7 @@ const OfflineAPI = (() => {
           const qScore=rootScores.get(item.id)||0;
           const combined=Math.round(opts.recContext&&root?.trim()?opts.recWeight/100*vectorPercent+(1-opts.recWeight/100)*qScore:vectorPercent);
           if(combined<20)continue;
-          const ref=candidate.collectionRefs.find(r=>opts.collections[r.id]!==false);
+          const ref=candidate.collectionRefs.find(r=>enabledRef(r,opts));
           byId.set(item.id,{id:candidate.id,number:ref?.number||candidate.number,title:candidate.title,collection:ref?.name||candidate.collection,
             compatibility_percent:combined,similarity_percent:vectorPercent,
             query_percent:opts.recContext&&root?.trim()?qScore:null,
@@ -1060,7 +1096,7 @@ const OfflineAPI = (() => {
       story_ready:!!narratives,story_count:(narratives?.stories||0)+personalStories.length,story_revision:narratives?.revision||null,
       scripture_ready:!!scriptureIndex,scripture_books:scriptureIndex?.bookCount||0,
       bible_graph_ready:!!bibleGraph,bible_graph_stats:bibleGraph?.stats||null,bible_graph_narratives:bibleGraph?.narrativeCount||0,
-      bridge_ready:!!bridge,bridge_entries:bridge?.entries||0,collections:libraryCounts(),
+      bridge_ready:!!bridge,bridge_entries:bridge?.entries||0,collections:libraryCounts(),official_category_counts:categoryCounts(),
       collection:metadata.collection,edition:metadata.edition,ai_configured:false,source_url:SOURCE,chat_mode:narratives?'Narrativas bíblicas + temas offline':'Busca contextual local'};
     if(url==='/api/stories')return {stories:[...(narratives?.list()||[]),...listPersonalStories()],associations:personalSnapshot().associations,dictionaryError:personalDataError?.message||''};
     if(url==='/api/stories/save')return queuePersonalWrite(()=>savePersonalStory(payload));
@@ -1098,5 +1134,5 @@ const OfflineAPI = (() => {
     if(match)return hymnDetail(Number(match[1]),payload);
     throw Error('Operação não reconhecida.');
   }
-   return {request,normalize,themes,parseTitle,chooseCollection,contextQuery,percentage,semanticLabels,validateHints,searchOptions,filterSynonyms};
+   return {request,normalize,themes,parseTitle,chooseCollection,contextQuery,percentage,semanticLabels,validateHints,searchOptions,filterSynonyms,officialCategories:()=>[...OFFICIAL_CATEGORIES,UNCATEGORIZED]};
 })();

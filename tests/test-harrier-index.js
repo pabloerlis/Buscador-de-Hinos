@@ -31,6 +31,9 @@ function pack(records){
   assert.equal(db.checkQuery(Array(1024).fill(0)),false);
   assert.equal(JSON.stringify(db.topForQuery(q).map(x=>x.id)),'[1,2,3]');
   assert.equal(db.topForQuery(q)[2].similarity,-1);
+  assert.equal(JSON.stringify(db.topForQuery(q,1,new Set([2,3])).map(x=>x.id)),'[2]');
+  assert.equal(db.topForQuery(q,100,new Set()).length,0);
+  assert.equal(JSON.stringify(db.topForHymn(1,1,new Set([3])).map(x=>x.id)),'[3]');
   assert.equal(JSON.stringify(db.topForHymn(1).map(x=>x.id)),'[2,3]');
   assert.equal(db.topForQuery(q,0).length,0);
   assert.equal(db.topForQuery(q,-1).length,0);

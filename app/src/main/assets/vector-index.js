@@ -26,8 +26,8 @@ const VectorIndex=(()=>{
     return {...database.status(),model:ID,error};
   }
   function checkQuery(v){return status().ready&&database.checkQuery(v);}
-  function topForQuery(v,limit){return checkQuery(v)?database.topForQuery(v,limit):[];}
-  function topForHymn(id,limit){return status().ready?database.topForHymn(id,limit):[];}
+  function topForQuery(v,limit,allowedIds=null){return checkQuery(v)?database.topForQuery(v,limit,allowedIds):[];}
+  function topForHymn(id,limit,allowedIds=null){return status().ready?database.topForHymn(id,limit,allowedIds):[];}
   // Provisional bounded cosine scaling, not a probability.
   function percent(sim){return Math.max(0,Math.min(100,Math.round((sim-.35)/.45*100)));}
   function points(sim,mode){
