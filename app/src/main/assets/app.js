@@ -468,7 +468,9 @@ const CategoryFilters=(()=>{
       check.value=label;row.className='setting-check';row.append(check,document.createTextNode(' '+label+' ('+(counts[label]||0)+')'));list.append(row);
     }
     $('category-stage').value=state.searchSettings.categoryStage;
-    $('category-summary').textContent=selected===null?'Todas':selected.length+' selecionadas';
+    const count=state.status?.collections?.icm2027||0;
+    $('category-import-notice').hidden=count>0;
+    $('category-summary').textContent=(selected===null?'Todas':selected.length+' selecionadas')+' · '+(state.searchSettings.categoryStage==='pre'?'Pré-filtro':'Pós-filtro')+' · '+(count?count+' hinos':'Importar ICM 2027');
   }
   let timer;
   function apply(selected){
@@ -484,6 +486,10 @@ const CategoryFilters=(()=>{
   $('category-all').onclick=()=>apply(null);
   $('category-none').onclick=()=>apply([]);
   $('category-stage').onchange=()=>apply(state.searchSettings.officialCategories);
+  $('category-done').onclick=()=>{$('official-category-panel').open=false;$('official-category-panel').querySelector('summary').focus();};
+  $('category-import-file').addEventListener('change',event=>importFile(event.target));
+  $('official-category-panel').addEventListener('toggle',()=>{if($('official-category-panel').open){q('.quick-filters').open=false;$('term-filters-panel').open=false;}});
+  $('term-filters-panel').addEventListener('toggle',()=>{if($('term-filters-panel').open)$('official-category-panel').open=false;});
   $('settings-search-reset').addEventListener('click',render);
   render();return {render};
 })();

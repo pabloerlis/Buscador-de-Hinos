@@ -485,3 +485,26 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .live-filters:not([open]){display:block}.live-filters>summary{cursor:pointer}.term-filter-row [data-field="lexical"]{grid-column:1/-1;min-width:0}.term-synonym-preview{overflow-wrap:anywhere;max-height:5.5em;overflow-y:auto}.term-filter-row [data-field="lexical"]:disabled{display:none}
 
 .harrier-evidence{display:block;color:var(--green);font-size:.72rem;font-weight:600;margin-top:3px}.vector-live:empty{display:none}
+
+/* ICM 2027: entrada direta, independente do menu flutuante de coleções. */
+.official-category-panel{display:block;width:min(720px,calc(100% - 28px));margin:9px auto 0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:0 9px}
+.official-category-panel>summary{display:flex;align-items:center;gap:9px;min-height:44px;padding:6px 3px;list-style:none;cursor:pointer;color:var(--green)}
+.official-category-panel>summary::-webkit-details-marker{display:none}
+.category-symbol{display:flex;width:29px;height:29px;align-items:center;justify-content:center;border-radius:7px;background:var(--pale);flex-shrink:0}
+.category-symbol svg,.category-chevron{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.category-heading{min-width:0;flex:1;font-weight:700;font-size:13px}
+.category-heading small{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:2px}
+.official-category-panel[open] .category-chevron{transform:rotate(180deg)}
+.category-body{display:grid;gap:7px;padding:5px 2px 9px;font-size:13px}
+.category-mode-label{font-weight:700}
+#category-stage{width:100%;min-height:40px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font:inherit;padding:5px}
+.category-actions{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.category-actions button{min-height:36px;padding:5px 10px;font-size:12px}
+.category-actions small{color:var(--muted);font-size:11px}
+#official-category-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;max-height:29vh;overflow:auto;overscroll-behavior:contain}
+#official-category-list .setting-check{display:flex;align-items:center;gap:6px;min-height:38px;border:1px solid var(--line);border-radius:7px;padding:5px;line-height:1.25;font-size:12px;cursor:pointer;overflow-wrap:anywhere}
+#official-category-list input{width:18px;height:18px;flex:none;accent-color:var(--green)}
+.category-import-notice{background:var(--pale);border-radius:7px;padding:8px;font-size:12px}
+.category-import-notice[hidden]{display:none}
+.category-import-notice p{margin:0 0 6px}
+@media(max-width:340px){#official-category-list{grid-template-columns:1fr}}

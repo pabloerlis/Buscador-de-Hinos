@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const dir=path.join(__dirname,'../app/src/main/assets');
+const html=fs.readFileSync(path.join(dir,'index.html'),'utf8'),css=fs.readFileSync(path.join(dir,'style.css'),'utf8'),js=fs.readFileSync(path.join(dir,'app.js'),'utf8');
+const category=html.indexOf('<details id="official-category-panel"'),words=html.indexOf('<details id="term-filters-panel"');
+assert.ok(category>html.indexOf('</section>',html.indexOf('class="quick-filters"'))&&category<words,'Painel deve ficar fora do menu Coleções, diretamente na tela de busca');
+assert.match(html,/Categorias oficiais · ICM 2027/);
+assert.match(html,/id="category-import-file"/);
+assert.match(css,/\.official-category-panel\{display:block/);
+assert.match(js,/category-import-file.*importFile/);
+assert.match(js,/category-done.*\.open=false/);
+assert.match(js,/category-stage.*categoryStage/);
+console.log('ICM 2027: entrada visível, importação e modos de filtro presentes.');

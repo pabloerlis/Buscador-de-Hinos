@@ -68,14 +68,6 @@
             <label><input type="checkbox" data-collection="cia" checked> CIA <small id="quick-count-cia">—</small></label>
             <label><input type="checkbox" data-collection="pessoal" checked> Pessoal <small id="quick-count-pessoal">—</small></label>
           </div>
-          <details id="official-category-panel">
-            <summary>Categorias ICM 2027 · <span id="category-summary">Todas</span></summary>
-            <label class="setting-check" for="category-stage">Aplicar filtro</label>
-            <select id="category-stage" aria-label="Momento do filtro oficial"><option value="pre">Antes da busca semântica</option><option value="post">Depois do ranking semântico</option></select>
-            <p class="subtle-note">Marque uma ou mais categorias oficiais. Avulsos, CIA e outros hinos sem categoria oficial podem ser incluídos separadamente.</p>
-            <div class="settings-actions"><button id="category-all" class="secondary-btn" type="button">Todas</button><button id="category-none" class="secondary-btn" type="button">Limpar seleção</button></div>
-            <div id="official-category-list" style="max-height:40vh;overflow:auto"></div>
-          </details>
           <button id="open-term-filters" class="text-action term-filters-link" type="button">Abrir filtros de palavras</button>
           <label class="quick-rank"><input id="quick-context-rank" type="checkbox"> Ordem contextual <small>Experimental</small></label>
           </div>
@@ -83,6 +75,20 @@
         </div>
       </section>
 
+      <details id="official-category-panel" class="official-category-panel">
+        <summary><span class="category-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z"/></svg></span><span class="category-heading">Categorias oficiais · ICM 2027<small id="category-summary">Todas · Pré-filtro</small></span><svg class="category-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="category-body">
+          <div id="category-import-notice" class="category-import-notice" hidden>
+            <p>Importe o JSON da Coletânea ICM 2027 para ativar as categorias oficiais. A importação fica apenas no aparelho.</p>
+            <label class="secondary-btn file-upload">Importar ICM 2027<input id="category-import-file" type="file" accept=".json,application/json" hidden></label>
+          </div>
+          <label class="category-mode-label" for="category-stage">Momento do filtro</label>
+          <select id="category-stage"><option value="pre">Antes da busca semântica (pré-filtro)</option><option value="post">Depois do ranking (pós-filtro)</option></select>
+          <div class="category-actions"><button id="category-all" class="secondary-btn" type="button">Marcar todas</button><button id="category-none" class="secondary-btn" type="button">Desmarcar todas</button></div>
+          <div id="official-category-list" role="group" aria-label="Categorias oficiais e hinos sem classificação"></div>
+          <div class="category-actions"><small>As alterações são aplicadas à pesquisa atual.</small><button id="category-done" class="primary-btn" type="button">Concluir</button></div>
+        </div>
+      </details>
       <details id="term-filters-panel" class="live-filters">
         <summary><span class="filter-summary-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h8"/><path d="m16 17 2 2 4-4"/></svg></span><span class="filter-summary-text">Filtros de palavras<small id="active-filter-summary">Obrigatórias, exclusões e sinônimos</small></span><span id="term-filter-count"></span><svg class="filter-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="live-filters-body">
