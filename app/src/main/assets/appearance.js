@@ -3,7 +3,7 @@
 const Appearance=(()=>{
   const key='hinos-appearance-v1';
   const palettes={
-    emerald:{name:'Esmeralda',colors:['#174b3d','#28785e','#d9b67d'],light:['#edf5ef','#e3efe5','#cbded0','#1b513f','#4c6958'],dark:['#101e1a','#253d32','#3a5145','#a4e0bd','#adccb8']},
+    emerald:{name:'Esmeralda',colors:['#174f49','#176b60','#d7b777'],light:['#f1f5f4','#e5efec','#cbdad6','#17554e','#536b66'],dark:['#111b1c','#203333','#405353','#a4dfd1','#afc8c4']},
     ocean:{name:'Oceano',colors:['#163b66','#28649b','#9fd5ed'],light:['#edf3fa','#e0edf9','#c8d9ee','#214f82','#4c657f'],dark:['#101c2b','#22384f','#3c536d','#a6d4ff','#b2c9e4']},
     amethyst:{name:'Ametista',colors:['#4b306f','#7953a5','#dfbaf3'],light:['#f4eff9','#eee4f7','#e0d2ee','#67428c','#6c5a83'],dark:['#21172c','#38294a','#554263','#dfbdff','#cfbdda']},
     amber:{name:'Âmbar',colors:['#70401d','#a4612c','#e8bd76'],light:['#faf3e7','#f5e8d4','#e8d5b9','#825021','#78644c'],dark:['#251b12','#40301e','#5d4831','#ffd39b','#dbc3a0']},
@@ -29,7 +29,7 @@ const Appearance=(()=>{
     root.dataset.palette=prefs.palette;root.dataset.theme=isDark?'dark':'light';root.dataset.motion=prefs.motion;
     const variables={'--header-a':p.colors[0],'--header-b':p.colors[1],'--gold':p.colors[2],
       '--ivory':tones[0],'--pale':tones[1],'--line':tones[2],'--green':tones[3],'--green2':tones[3],'--muted':tones[4],
-      '--ink':isDark?'#edf2f5':'#202c36','--paper':isDark?'#202831':'#ffffff','--action':p.colors[0],
+      '--ink':isDark?'#edf2f5':'#202c36','--paper':isDark?(prefs.palette==='emerald'?'#1b2829':'#202831'):'#ffffff','--action':p.colors[0],
       '--focus':tones[3],'--motion-ms':duration()+'ms','--shadow':isDark?'0 4px 16px #00000026':'0 4px 15px #172d4110'};
     for(const [name,value] of Object.entries(variables))root.style.setProperty(name,value);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content',p.colors[0]);

@@ -321,9 +321,9 @@ const LiveSearch=(()=>{
     const active=readFilters();
     const count=active.length;
     const labels={require:'+',exclude:'−',prefer:'~'};
-    $('active-filter-summary').textContent=count?active.map(f=>labels[f.kind]+' '+f.term+(f.synonyms?' ≈':'')).join(' · '):'Obrigatórias, exclusões e sinônimos';
+    $('active-filter-summary').textContent=count?count+' '+(count===1?'termo':'termos'):'Sem filtros';
+    $('active-filter-summary').title=count?active.map(f=>labels[f.kind]+' '+f.term+(f.synonyms?' ≈':'')).join(' · '):'Obrigatórias, exclusões e sinônimos';
     $('term-filter-count').textContent=count?String(count):'';
-    $('quick-filter-count').textContent=count?' · '+count:'';
     const error=validationError(active);
     $('term-filter-error').textContent=error;
     $('term-filter-error').hidden=!error;
@@ -411,6 +411,8 @@ const SearchPreferences=(()=>{
       else input.value=String(cfg[key]);
     }
     $('quick-context-rank').checked=cfg.contextRerank;
+    const sourceCount=Object.values(cfg.collections).filter(v=>v!==false).length;
+    $('quick-filter-count').textContent=sourceCount===5?'Todas':sourceCount+' de 5';
     $('rec-weight-value').textContent=cfg.recWeight+'%';$('semantic-power-value').textContent=cfg.strength+'%';$('min-affinity-value').textContent=cfg.minAffinity+'%';
     for(const id of ['icm2027','principal','avulsos','cia','pessoal']){
       $('collection-'+id).checked=cfg.collections[id]!==false;
@@ -470,7 +472,8 @@ const CategoryFilters=(()=>{
     $('category-stage').value=state.searchSettings.categoryStage;
     const count=state.status?.collections?.icm2027||0;
     $('category-import-notice').hidden=count>0;
-    $('category-summary').textContent=(selected===null?'Todas':selected.length+' selecionadas')+' · '+(state.searchSettings.categoryStage==='pre'?'Pré-filtro':'Pós-filtro')+' · '+(count?count+' hinos':'Importar ICM 2027');
+    $('category-summary').textContent=(selected===null?'Todas':selected.length+' marcadas')+' · '+(state.searchSettings.categoryStage==='pre'?'Pré':'Pós');
+    $('category-library-state').textContent=count?count+' hinos da ICM 2027 na biblioteca':'Coletânea ICM 2027 ainda não importada';
   }
   let timer;
   function apply(selected){
@@ -488,10 +491,22 @@ const CategoryFilters=(()=>{
   $('category-stage').onchange=()=>apply(state.searchSettings.officialCategories);
   $('category-done').onclick=()=>{$('official-category-panel').open=false;$('official-category-panel').querySelector('summary').focus();};
   $('category-import-file').addEventListener('change',event=>importFile(event.target));
-  $('official-category-panel').addEventListener('toggle',()=>{if($('official-category-panel').open){q('.quick-filters').open=false;$('term-filters-panel').open=false;}});
-  $('term-filters-panel').addEventListener('toggle',()=>{if($('term-filters-panel').open)$('official-category-panel').open=false;});
+  // Exclusividade e fechamento da barra são coordenados pelo workspace abaixo.
   $('settings-search-reset').addEventListener('click',render);
   render();return {render};
+})();
+
+const WorkspaceFilters=(()=>{
+  const toolbar=q('.workspace-filters'),panels=[...toolbar.querySelectorAll(':scope > details')];
+  function closeAll(except=null){for(const panel of panels)if(panel!==except)panel.open=false;}
+  for(const panel of panels){
+    panel.addEventListener('toggle',()=>{if(panel.open)closeAll(panel);});
+    for(const btn of panel.querySelectorAll('[data-filter-close]'))btn.addEventListener('click',()=>{panel.open=false;panel.querySelector('summary').focus();});
+  }
+  document.addEventListener('pointerdown',e=>{if(!toolbar.contains(e.target))closeAll();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){const open=panels.find(p=>p.open);if(open){closeAll();open.querySelector('summary').focus();}}});
+  $('search-form').addEventListener('submit',()=>closeAll());
+  return {closeAll};
 })();
 
 const AppTabs=(()=>{

@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const dir=path.join(__dirname,'../app/src/main/assets');
+const html=fs.readFileSync(path.join(dir,'index.html'),'utf8'),js=fs.readFileSync(path.join(dir,'app.js'),'utf8'),css=fs.readFileSync(path.join(dir,'workspace-ui.css'),'utf8');
+assert.ok(html.indexOf('workspace-ui.css')>html.indexOf('appearance.css'));
+const toolbar=html.slice(html.indexOf('class="workspace-filters"'),html.indexOf('aria-label="Pesquisa e resultados"'));
+for(const id of ['quick-filters','official-category-panel','term-filters-panel'])assert.ok(toolbar.includes(id));
+assert.match(js,/function closeAll\(except=null\)/);
+assert.match(js,/sourceCount===5\?'Todas'/);
+assert.match(js,/category-library-state/);
+assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+assert.match(css,/details:not\(\[open\]\)>\.workspace-filter-body\{display:none\}/);
+assert.match(css,/data-theme=dark/);
+assert.match(css,/prefers-reduced-motion/);
+console.log('Workspace: três filtros acessíveis, estilos responsivos e temas preservados.');
