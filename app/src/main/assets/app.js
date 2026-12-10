@@ -74,6 +74,17 @@ function resultCard(hymn,{unlearned=false}={}){
     </button>
   </article>`;
 }
+function renderEligibleScope(data){
+  const el=$('search-scope-state');
+  const active=state.searchSettings.collections.icm2027!==false;
+  const imported=state.status?.collections?.icm2027||0;
+  const n=data.eligible_icm2027;
+  if(!active){el.hidden=true;return;}
+  el.hidden=false;
+  el.textContent=!imported?'ICM 2027 não importada. Abra Categorias para importar o JSON.':
+    !n?'ICM 2027: nenhum hino atende às categorias marcadas. Confira os filtros.':
+      'ICM 2027: '+n+' hinos elegíveis · '+(data.icm2027_result_count||0)+' relacionados à consulta.';
+}
 function showResults(){
   $('welcome-panel').classList.add('hidden');
   $('results-panel').classList.remove('hidden');
@@ -117,6 +128,7 @@ async function performSearch(query,{page=1,refine=false,semanticHints=[],preserv
       state.exactNumber=Boolean(data.exact_number);
       $('results-list').innerHTML='';$('results-title').textContent=refine?'Pesquisa refinada':'Hinos encontrados';
       $('results-subtitle').textContent=`${data.total} resultado${data.total===1?'':'s'}${query?` para “${query}”`:" com os filtros"}`;
+      renderEligibleScope(data);
       const fragments=[];
       if(refine)fragments.push('Critérios contextuais aplicados localmente.');
       if(data.summary)fragments.push(data.summary);
@@ -433,9 +445,14 @@ const SearchPreferences=(()=>{
     delete state.searchSettings.customAliases;
     localStorage.setItem('hinos-search-preferences-v15',JSON.stringify(state.searchSettings));
     fill();
+    CategoryFilters.render();
   }
+  let refreshTimer;
   function refreshSearch(){
-    if(state.ready&&(state.effectiveQuery||state.searchFilters?.length))performSearch(state.effectiveQuery,{semanticHints:state.semanticHints,preserveContext:true});
+    clearTimeout(refreshTimer);
+    if(!state.ready||(!state.effectiveQuery&&!state.searchFilters?.length))return;
+    if(state.busy){refreshTimer=setTimeout(refreshSearch,90);return;}
+    performSearch(state.effectiveQuery,{semanticHints:state.semanticHints,preserveContext:true});
   }
   $('rec-weight').oninput=()=>{$('rec-weight-value').textContent=$('rec-weight').value+'%';};
   $('semantic-power').oninput=()=>{$('semantic-power-value').textContent=$('semantic-power').value+'%';};
@@ -473,7 +490,7 @@ const CategoryFilters=(()=>{
     const count=state.status?.collections?.icm2027||0;
     $('category-import-notice').hidden=count>0;
     $('category-summary').textContent=(selected===null?'Todas':selected.length+' marcadas')+' · '+(state.searchSettings.categoryStage==='pre'?'Pré':'Pós');
-    $('category-library-state').textContent=count?count+' hinos da ICM 2027 na biblioteca':'Coletânea ICM 2027 ainda não importada';
+    $('category-library-state').textContent=count?count+' hinos da ICM 2027 na biblioteca'+(state.searchSettings.collections.icm2027===false?' · desativada em Coleções':''):'Coletânea ICM 2027 ainda não importada';
   }
   let timer;
   function apply(selected){
@@ -1023,6 +1040,7 @@ const EmbeddingSearch=(()=>{
         result.not_learned_total?'<div class="empty-results"><h3>Somente hinos ainda não aprendidos</h3><p>Veja a seção separada abaixo.</p></div>':'<div class="empty-results"><h3>Nenhum resultado</h3><p>Experimente ampliar o contexto.</p></div>';
       RepertoireUI.renderSearch(result);updatePages();OfflineComparison.refresh();
       $('results-subtitle').textContent=result.total+' resultados · '+(result.vector_evaluated?'busca híbrida':'busca local');
+      renderEligibleScope(result);
       report(result,answer.ms);
     }catch(error){if(epoch===state.searchEpoch)show('Busca local preservada · Harrier: '+error.message);}
     finally{running=false;const next=queued;queued=null;if(next&&next.epoch===state.searchEpoch)maybeUpdate(next.query,next.epoch);}

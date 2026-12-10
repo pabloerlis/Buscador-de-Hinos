@@ -94,6 +94,24 @@ const search=(overrides={})=>api.request('/api/search',{query:'xilofonista',vect
    assert.equal(avulso.total,1);assert.equal(avulso.results[0].number,'101');
  }
  const counts=await api.request('/api/status');assert.equal(counts.official_category_counts.Clamor,2);
+ // A edição nova precisa ser pesquisável sem nenhum vetor correspondente,
+ // inclusive por número, título, trecho, categorias e após reimportação.
+ const novel={number:'057',title:'Vigília serena',content:'A esperança floresce na madrugada, na oração silenciosa e na presença do Senhor que ampara os corações cansados.',categories:['Oração']};
+ await api.request('/api/import',{data:{name:'Coletânea ICM 2027',songs:[novel]}});
+ const only={collections:{icm2027:true,principal:false,avulsos:false,cia:false,pessoal:false},officialCategories:['Oração'],categoryStage:'pre',vectorMode:'balanced'};
+ for(const stage of ['pre','post']){
+   for(const query of ['057','ICM 2027 057','Coletânea ICM 2027 057','Vigília serena','"esperança floresce"','oração']){
+     const hit=await api.request('/api/search',{query,settings:{...only,categoryStage:stage},vector_query:q,vector_model:model});
+     assert.ok(hit.results.some(x=>x.number==='057'),stage+' '+query);
+     assert.equal(hit.eligible_icm2027,1);
+     assert.equal(hit.icm2027_result_count,1);
+   }
+ }
+ await api.request('/api/import',{data:{name:'Coletânea ICM 2027',songs:[{...novel,categories:undefined}]}});
+ const repaired=await api.request('/api/search',{query:'057',settings:only});
+ assert.equal(repaired.results[0].number,'057');assert.deepEqual(Array.from(repaired.results[0].official_categories),['Oração']);
+ const noCategories=await api.request('/api/search',{query:'057',settings:{...only,officialCategories:[]}});
+ assert.equal(noCategories.eligible_icm2027,0);assert.equal(noCategories.total,0);
  await api.request('/api/vector/clear');
  assert.equal((await search()).vector_evaluated,false);
  console.log('Harrier ranking: contribuição real, 1024D, filtros, modos, referência bíblica, integridade e fallback aprovados (vetores de fixture).');

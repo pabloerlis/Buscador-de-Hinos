@@ -41,8 +41,8 @@ const OfflineAPI = (() => {
   const COLLECTION_IDS=Object.keys(COLLECTIONS);
   function collectionId(name){
     const n=normalize(name);
-    if(/(?:coletanea|coletania).*2027/.test(n))return 'icm2027';
-    if(/(?:coletanea|coletania).*2018|principal/.test(n))return 'principal';
+    if(/^(?:icm\s*)?2027$|(?:coletanea|coletania|icm).*2027/.test(n))return 'icm2027';
+    if(/^(?:icm\s*)?2018$|^(?:coletanea|coletania)$|(?:coletanea|coletania|icm).*2018|principal/.test(n))return 'principal';
     if(/(?:^|\s)(?:cia|cias)(?:\s|$)|criancas|intermediarios|adolescentes/.test(n))return 'cia';
     if(/avulsos?/.test(n))return 'avulsos';
     return 'pessoal';
@@ -510,7 +510,7 @@ const OfflineAPI = (() => {
           if(!song.collections.includes(id))song.collections.push(id);
           const existing=song.collectionRefs.find(ref=>ref.id===id&&String(ref.number||'')===String(number||''));
           if(!existing)song.collectionRefs.push({id,name:collection,number,edition,categories});
-          else if(id==='icm2027')existing.categories=categories;
+          else if(id==='icm2027'&&categories.length)existing.categories=categories;
         }else{
           const searchable=normalize(parsed.title+' '+lyrics),titleNorm=normalize(parsed.title);
           const semantic_profile=semantic?semantic.indexHymn(parsed.title,lyrics):[];
@@ -767,7 +767,7 @@ const OfflineAPI = (() => {
     const filterOnly=!query;
     const hardFilters=filters.filter(filter=>filter.kind!=='prefer');
     const preferred=filters.filter(filter=>filter.kind==='prefer');
-    const norm=normalize(query), numberMatch=norm.match(/^(?:(coletanea|principal|avulsos?|cia|criancas|infantil)\s+)?(?:hino\s*|louvor\s*)?(\d{1,4})$/);
+    const norm=normalize(query), numberMatch=norm.match(/^(?:((?:coletanea(?:\s+icm)?|icm)\s+(?:2027|2018)|coletanea|principal|avulsos?|cia|criancas|infantil)\s+)?(?:hino\s*|louvor\s*)?(\d{1,4})$/);
     const bible=typeof BibleContext!=='undefined'?BibleContext.lookup(query):null;
     const scripture=opts.scripture&&scriptureIndex?scriptureIndex.lookup(query):null;
     const isBiblicalRef=typeof BibleContext!=='undefined' && BibleContext.looksLikeReference(query);
@@ -826,11 +826,19 @@ const OfflineAPI = (() => {
     const passageTopics=new Set(usePassages?intent?.direct.map(topic=>topic.id):[]);
     const vectorEnabled=opts.vectorMode!=='off' && opts.mode!=='literal' && !numberMatch && !filterOnly && !isBiblicalRef && !quoted.length && typeof VectorIndex!=='undefined' && VectorIndex.status().ready && payload?.vector_model==='harrier-600m-q4f16' && VectorIndex.checkQuery(payload?.vector_query);
     const pre=opts.categoryStage==='pre';
-    const allowedIds=new Set(hymns.filter(song=>collectionEnabled(song,opts,pre)).map(song=>song.id));
+    const eligibleSongs=hymns.filter(song=>collectionEnabled(song,opts,pre));
+    const allowedIds=new Set(eligibleSongs.map(song=>song.id));
+    const eligible2027=hymns.filter(song=>song.collectionRefs.some(ref=>ref.id==='icm2027'&&enabledRef(ref,opts,true))).length;
     const vectorHits=vectorEnabled?VectorIndex.topForQuery(payload.vector_query,100,allowedIds):[];
     const vectorScores=new Map(vectorHits.map(h=>[h.id,h.similarity]));
     const ranked=[];
-    for(const song of (graphCtx||quoted.length||filterOnly?hymns:candidateSongs(numberMatch,lexicalCandidates,intent,storyIntent,vectorHits,exactTitles))){
+    // Quando o universo é restringido, avalie todo o universo permitido, não um
+    // shortlist global que pode conter somente referências de outras coletâneas.
+    // As mesmas pontuações e limiares mínimos continuam valendo.
+    const restricted=eligibleSongs.length<hymns.length;
+    const candidates=numberMatch?candidateSongs(numberMatch,lexicalCandidates,intent,storyIntent,vectorHits,exactTitles):
+      (graphCtx||quoted.length||filterOnly||restricted?eligibleSongs:candidateSongs(numberMatch,lexicalCandidates,intent,storyIntent,vectorHits,exactTitles));
+    for(const song of candidates){
       if(!allowedIds.has(song.id))continue;
       const indexedText=searchTexts.get(song.id);
       const {title,lyrics,titleWords,words}=indexedText;
@@ -995,6 +1003,8 @@ const OfflineAPI = (() => {
       not_learned_results:notLearned.slice(hiddenFrom,hiddenFrom+hiddenSize).map(withSnippet),
       not_learned_has_more:hiddenFrom+hiddenSize<notLearned.length,
       vector_evaluated:vectorEnabled,vector_model:vectorEnabled?'harrier-600m-q4f16':null,
+      eligible_count:hymns.filter(song=>collectionEnabled(song,opts,true)).length,eligible_icm2027:eligible2027,
+      icm2027_result_count:ranked.filter(hit=>hit.official_categories.length>0||hit.collectionRefs?.some(ref=>ref.id==='icm2027')||hymns[hit.id-1].collectionRefs.some(ref=>ref.id==='icm2027'&&enabledRef(ref,opts,true))).length,
       vector_candidates:vectorHits.length,vector_contributors:ranked.filter(x=>x.vector_points>0).length,
       vector_page_contributors:available.slice(from,from+opts.pageSize).filter(x=>x.vector_points>0).length,
       topics:selectedTopics,story_matches:reading,
