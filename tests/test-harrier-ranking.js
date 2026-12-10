@@ -88,7 +88,7 @@ const search=(overrides={})=>api.request('/api/search',{query:'xilofonista',vect
    assert.ok(!disabled.some(h=>['101','102','103','204'].includes(h.number)));
    const vector=await search({settings:{...settings,vectorMode:'balanced',officialCategories:[]}});
    assert.equal(vector.vector_evaluated,true);
-   assert.equal(vector.vector_candidates,3,'Vetores de 2018 permanecem candidatos '+stage);
+   assert.equal(vector.vector_candidates,stage==='pre'?3:status.vector_count,'Pré-filtro preserva vetores de 2018; pós-filtro avalia todas as fontes habilitadas '+stage);
    assert.ok(vector.vector_contributors>0);
    const avulso=await api.request('/api/search',{query:'Avulsos 101',settings});
    assert.equal(avulso.total,1);assert.equal(avulso.results[0].number,'101');
