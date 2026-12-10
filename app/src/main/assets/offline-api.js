@@ -57,7 +57,9 @@ const OfflineAPI = (() => {
   }
   function referenceCategories(ref){return ref.id==='icm2027'?officialCategories(ref.categories):[];}
   function categoryEnabled(ref,opts){
-    if(opts.officialCategories===null)return true;
+    // Categorias oficiais restringem apenas referências da edição ICM 2027.
+    // As demais fontes continuam sujeitas exclusivamente ao seletor de coleções.
+    if(ref.id!=='icm2027'||opts.officialCategories===null)return true;
     const categories=referenceCategories(ref);
     return categories.length?categories.some(c=>opts.officialCategories.includes(c)):opts.officialCategories.includes(UNCATEGORIZED);
   }
@@ -66,7 +68,7 @@ const OfflineAPI = (() => {
   function categoryCounts(){
     const counts=Object.fromEntries([...OFFICIAL_CATEGORIES,UNCATEGORIZED].map(c=>[c,0]));
     for(const song of hymns){
-      const categories=new Set(song.collectionRefs.flatMap(ref=>{const c=referenceCategories(ref);return c.length?c:[UNCATEGORIZED];}));
+      const categories=new Set(song.collectionRefs.filter(ref=>ref.id==='icm2027').flatMap(ref=>{const c=referenceCategories(ref);return c.length?c:[UNCATEGORIZED];}));
       for(const category of categories)counts[category]++;
     }
     return counts;

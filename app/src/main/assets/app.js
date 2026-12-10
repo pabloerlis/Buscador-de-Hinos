@@ -465,7 +465,7 @@ const CategoryFilters=(()=>{
     for(const label of labels){
       const row=document.createElement('label'),check=document.createElement('input');
       check.type='checkbox';check.checked=selected===null||selected.includes(label);
-      check.value=label;row.className='setting-check';row.append(check,document.createTextNode(' '+label+' ('+(counts[label]||0)+')'));list.append(row);
+      check.value=label;row.className='setting-check';row.append(check,document.createTextNode(' '+(label==='Sem classificação oficial'?'ICM 2027 sem classificação':label)+' ('+(counts[label]||0)+')'));list.append(row);
     }
     $('category-stage').value=state.searchSettings.categoryStage;
     const count=state.status?.collections?.icm2027||0;

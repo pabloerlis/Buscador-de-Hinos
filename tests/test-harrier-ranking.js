@@ -57,8 +57,42 @@ const search=(overrides={})=>api.request('/api/search',{query:'xilofonista',vect
  assert.ok(before.results.length>0);assert.ok(before.results.every(h=>h.official_categories.includes('Clamor')));
  const after=await api.request('/api/search',{query:'paz',settings:{collections:{principal:false},officialCategories:['Clamor'],categoryStage:'post'}});
  assert.ok(after.results.length>0);assert.ok(after.results.every(h=>h.official_categories.includes('Clamor')));
- const none=await api.request('/api/search',{query:'paz',settings:{officialCategories:[]}});
+ const none=await api.request('/api/search',{query:'paz',settings:{collections:{principal:false},officialCategories:[]}});
  assert.equal(none.total,0);
+ // Fixtures independentes: cada fonte permanece elegível mesmo com zero categorias ICM 2027.
+ await api.request('/api/import',{data:{name:'Avulsos 2018',songs:[{title:'101 - Paz avulsa',content:'Paz para quem espera com serenidade.'}]}});
+ await api.request('/api/import',{data:{name:'CIA 2018',songs:[{title:'102 - Paz infantil',content:'Paz no coração das crianças.'}]}});
+ await api.request('/api/import',{data:{name:'Importados',songs:[{title:'103 - Paz pessoal',content:'Paz na jornada cotidiana.'}]}});
+ // Uma letra idêntica também pode estar em duas fontes, mas só aparece uma vez.
+ const shared='Paz e esperança na longa jornada, com serenidade nos dias de espera e confiança nos caminhos que ainda vamos percorrer.';
+ await api.request('/api/import',{data:[{name:'Coletânea ICM 2027',songs:[{title:'104 - Paz compartilhada',content:shared,categories:['Louvor']}]},{name:'Avulsos 2018',songs:[{title:'204 - Paz compartilhada',content:shared}]}]});
+ const status=await api.request('/api/status');
+ assert.equal(status.official_category_counts['Sem classificação oficial'],0);
+ assert.equal(status.official_category_counts.Louvor,2);
+ for(const stage of ['pre','post']){
+   const settings={collections:{principal:true,avulsos:true,cia:true,pessoal:true,icm2027:true},officialCategories:['Clamor'],categoryStage:stage};
+   const get=async (overrides={})=>(await api.request('/api/search',{query:'paz',settings:{...settings,...overrides},_forRecommendations:true}))._fullRanked;
+   const mixed=await get();
+   for(const id of ['101','102','103','204'])assert.ok(mixed.some(h=>h.number===id),stage+' preserva '+id);
+   assert.ok(mixed.some(h=>h.official_categories.includes('Clamor')));
+   assert.ok(!mixed.some(h=>h.official_categories.includes('Louvor')));
+   assert.equal(mixed.filter(h=>h.title==='Paz compartilhada').length,1);
+   const empty=await get({officialCategories:[]});
+   for(const id of ['101','102','103','204'])assert.ok(empty.some(h=>h.number===id));
+   assert.ok(empty.every(h=>h.official_categories.length===0));
+   const only2027=await get({collections:{principal:false,avulsos:false,cia:false,pessoal:false,icm2027:true}});
+   assert.ok(only2027.length&&only2027.every(h=>h.official_categories.includes('Clamor')));
+   const no2027=await get({collections:{principal:true,avulsos:true,cia:true,pessoal:true,icm2027:false}});
+   assert.ok(no2027.some(h=>h.number==='101'));assert.ok(no2027.every(h=>h.official_categories.length===0));
+   const disabled=await get({collections:{principal:true,avulsos:false,cia:false,pessoal:false,icm2027:true}});
+   assert.ok(!disabled.some(h=>['101','102','103','204'].includes(h.number)));
+   const vector=await search({settings:{...settings,vectorMode:'balanced',officialCategories:[]}});
+   assert.equal(vector.vector_evaluated,true);
+   assert.equal(vector.vector_candidates,3,'Vetores de 2018 permanecem candidatos '+stage);
+   assert.ok(vector.vector_contributors>0);
+   const avulso=await api.request('/api/search',{query:'Avulsos 101',settings});
+   assert.equal(avulso.total,1);assert.equal(avulso.results[0].number,'101');
+ }
  const counts=await api.request('/api/status');assert.equal(counts.official_category_counts.Clamor,2);
  await api.request('/api/vector/clear');
  assert.equal((await search()).vector_evaluated,false);

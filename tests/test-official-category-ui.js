@@ -6,6 +6,7 @@ const category=html.indexOf('<details id="official-category-panel"'),words=html.
 assert.ok(category>html.indexOf('</section>',html.indexOf('class="quick-filters"'))&&category<words,'Painel deve ficar fora do menu Coleções, diretamente na tela de busca');
 assert.match(html,/Categorias oficiais · ICM 2027/);
 assert.match(html,/id="category-import-file"/);
+assert.match(html,/As categorias restringem apenas a ICM 2027/);
 assert.match(css,/\.official-category-panel\{display:block/);
 assert.match(js,/category-import-file.*importFile/);
 assert.match(js,/category-done.*\.open=false/);
