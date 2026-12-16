@@ -74,6 +74,7 @@
             <label><input type="checkbox" data-collection="cia" checked> CIA <small id="quick-count-cia">—</small></label>
             <label><input type="checkbox" data-collection="pessoal" checked> Pessoal <small id="quick-count-pessoal">—</small></label>
           </div>
+          <button id="quick-import-icm2027" type="button" class="secondary-btn hidden">Adicionar coletânea ICM 2027 (JSON)</button>
           <button id="open-term-filters" class="text-action term-filters-link hidden" type="button">Abrir filtros de palavras</button>
           <label class="quick-rank"><input id="quick-context-rank" type="checkbox"> Ordem contextual <small>Experimental</small></label>
           <div class="category-actions"><small>As coleções são independentes das categorias.</small><button type="button" class="primary-btn" data-filter-close>Concluir</button></div>
@@ -83,7 +84,7 @@
         <summary><span class="category-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z"/></svg></span><span class="category-heading filter-label">Categorias<small id="category-summary">Todas · Pré</small></span><svg class="category-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="category-body workspace-filter-body"><div class="filter-panel-heading"><strong>Categorias oficiais · ICM 2027</strong><button type="button" class="icon-button filter-close" aria-label="Fechar categorias" data-filter-close>×</button></div><p class="category-library-state" id="category-library-state" role="status"></p>
           <div id="category-import-notice" class="category-import-notice" hidden>
-            <p>Importe o JSON da Coletânea ICM 2027 para ativar as categorias oficiais. A importação fica apenas no aparelho.</p>
+            <p>A edição 2027 é uma biblioteca separada. A atualização online de 2018 não inclui esta edição. Importe o JSON uma vez; ele permanece no aparelho.</p>
             <label class="secondary-btn file-upload">Importar ICM 2027<input id="category-import-file" type="file" accept=".json,application/json" hidden></label>
           </div>
           <label class="category-mode-label" for="category-stage">Momento do filtro</label>
@@ -153,7 +154,7 @@
             <h2>Importe sua coletânea</h2>
             <p>Depois da importação, a busca funciona offline.</p>
             <div class="import-buttons">
-              <button id="import-remote" class="primary-btn">Importar as 3 coleções</button>
+              <button id="import-remote" class="primary-btn">Importar coleções 2018</button>
               <label class="secondary-btn file-upload">Escolher arquivo JSON<input id="import-file" type="file" accept=".json,application/json" hidden></label>
             </div>
           </div>
@@ -177,6 +178,7 @@
             </div>
           </div>
           <p id="search-scope-state" class="subtle-note" role="status" hidden></p>
+          <button id="search-import-icm2027" type="button" class="secondary-btn hidden">Adicionar coletânea ICM 2027 (JSON)</button>
           <p id="vector-results-state" data-vector-ui class="vector-live" role="status" aria-live="polite"></p>
           <div class="results-layout">
             <div class="results-main">
@@ -425,8 +427,10 @@
         <label class="setting-check"><input id="collection-avulsos" type="checkbox" checked> Avulsos 2018 <small id="count-avulsos"></small></label>
         <label class="setting-check"><input id="collection-cia" type="checkbox" checked> Crianças, Intermediários e Adolescentes — CIA 2018 <small id="count-cia"></small></label>
         <label class="setting-check"><input id="collection-pessoal" type="checkbox" checked> Outros JSON importados <small id="count-pessoal"></small></label>
-        <p class="subtle-note">No download são ignorados as coletâneas antigas e os grupos de teste do arquivo original. Os dados e a indexação ficam no telefone. E5 pré-calculado acompanha as três edições 2018; outras versões permanecem pesquisáveis pelo motor textual.</p>
-        <div class="settings-actions"><button id="settings-import" class="secondary-btn" type="button">Atualizar 3 coleções</button><label class="secondary-btn file-upload">Importar JSON<input id="settings-file" type="file" accept=".json,application/json" hidden></label></div>
+        <p class="subtle-note">A atualização online inclui Coletânea, Avulsos e CIA 2018. A edição ICM 2027 precisa de seu JSON próprio; atualizações do Git não baixam letras. Os dados e a indexação ficam no telefone.</p>
+        <p id="settings-icm2027-state" class="subtle-note" role="status">ICM 2027: verificando biblioteca…</p>
+        <div class="settings-actions"><button id="settings-import-icm2027" class="secondary-btn" type="button">Importar / atualizar ICM 2027 (JSON)</button></div>
+        <div class="settings-actions"><button id="settings-import" class="secondary-btn" type="button">Atualizar coleções 2018</button><label class="secondary-btn file-upload">Importar JSON<input id="settings-file" type="file" accept=".json,application/json" hidden></label></div>
       </section>
       <section class="semantic-settings" aria-label="Repertório conhecido da igreja">
         <div class="setting-section-heading"><h3>Repertório da igreja</h3><span class="local-badge">Salvo no aparelho</span></div>
@@ -480,4 +484,5 @@
   <div id="toast" role="status" class="toast hidden"></div>
 </body>
 </html>
+
 

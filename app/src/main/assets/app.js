@@ -28,8 +28,12 @@ async function refreshStatus(){
   for(const id of ['icm2027','principal','avulsos','cia','pessoal']){
     const count=(result.collections||{})[id]||0;
     $('count-'+id).textContent='('+count+')';
-    $('quick-count-'+id).textContent=count||'';
+    $('quick-count-'+id).textContent=String(count);
   }
+  const count2027=result.collections?.icm2027||0;
+  $('quick-import-icm2027').classList.toggle('hidden',count2027>0);
+  $('search-import-icm2027').classList.toggle('hidden',count2027>0||state.searchSettings.collections.icm2027===false);
+  $('settings-icm2027-state').textContent=count2027?'ICM 2027: '+count2027+' hinos salvos no aparelho.':'ICM 2027: 0 hinos. Importe o JSON da edição 2027; o download das coleções 2018 não a inclui.';
   CategoryFilters.render();
   $('settings-vectors').textContent=result.semantic_ready?`${result.semantic_topics} temas locais`:'Não carregada';
   $('settings-stories').textContent=result.story_ready?`${result.story_count} narrativas locais`:'Não carregada';
@@ -79,9 +83,10 @@ function renderEligibleScope(data){
   const active=state.searchSettings.collections.icm2027!==false;
   const imported=state.status?.collections?.icm2027||0;
   const n=data.eligible_icm2027;
+  $('search-import-icm2027').classList.toggle('hidden',!active||imported>0);
   if(!active){el.hidden=true;return;}
   el.hidden=false;
-  el.textContent=!imported?'ICM 2027 não importada. Abra Categorias para importar o JSON.':
+  el.textContent=!imported?'ICM 2027: 0 hinos na biblioteca. A atualização das coleções de 2018 não instala a edição 2027.':
     !n?'ICM 2027: nenhum hino atende às categorias marcadas. Confira os filtros.':
       'ICM 2027: '+n+' hinos elegíveis · '+(data.icm2027_result_count||0)+' relacionados à consulta.';
 }
@@ -146,6 +151,7 @@ async function performSearch(query,{page=1,refine=false,semanticHints=[],preserv
     $('results-list').replaceChildren();
     state.page=data.page;state.total=data.total;state.hasMore=data.has_more;
     if(data.results.length)$('results-list').insertAdjacentHTML('beforeend',data.results.map(resultCard).join(''));
+    else if(data.eligible_count===0&&state.searchSettings.collections.icm2027!==false&&!(state.status?.collections?.icm2027||0))$('results-list').innerHTML='<div class="empty-results"><h3>Coletânea ICM 2027 não instalada</h3><p>Adicione o JSON da edição 2027 usando o botão acima. Nenhum hino dessa edição está disponível para pesquisa.</p></div>';
     else $('results-list').innerHTML=data.not_learned_total?'<div class="empty-results"><h3>Sem hinos disponíveis para indicação</h3><p>Os hinos relacionados estão na seção «Não aprendidos» abaixo.</p></div>':'<div class="empty-results"><h3>Nenhum hino encontrado</h3><p>Experimente termos mais gerais, outro tema ou uma frase da letra. Não apresentamos sugestões sem evidência mínima.</p></div>';
     if(!paging)RepertoireUI.renderSearch(data);
     EmbeddingSearch.report(data);
@@ -253,15 +259,32 @@ function closeLayer(){
   if(!duration){hideLayer(el);return;}
   el.classList.add('is-closing');layerTimers.set(el,setTimeout(()=>hideLayer(el),duration+30));
 }
-async function importRemote(){
-  const buttons=[$('import-remote'),$('settings-import'),$('upgrade-import')];buttons.forEach(b=>{b.disabled=true;b.textContent='Importando…';});
-  try{const r=await jsonRequest('/api/import-remote',{});toast(`Biblioteca atualizada: ${r.count} hinos únicos; ${r.added} novos; ${r.duplicates} registros duplicados.`);await refreshStatus();closeLayer();}
-  catch(e){toast('Não foi possível baixar a coletânea. Use um JSON local ou confira a conexão. '+e.message);}
-  finally{buttons[0].disabled=false;buttons[0].textContent='Importar as 3 coleções';buttons[1].disabled=false;buttons[1].textContent='Atualizar 3 coleções';buttons[2].disabled=false;buttons[2].textContent='Adicionar Avulsos e CIA';}
+let importingLibrary=false;
+function setImportBusy(value){
+  importingLibrary=value;
+  for(const id of ['import-remote','settings-import','upgrade-import','quick-import-icm2027','search-import-icm2027','settings-import-icm2027','category-import-file','import-file','settings-file'])$(id).disabled=value;
 }
-async function importFile(input){const file=input.files?.[0];if(!file)return;if(file.size>12_000_000){toast('O arquivo precisa ter até 12 MB.');return;}
-  try{const data=JSON.parse(await file.text());const response=await jsonRequest('/api/import',{data});toast(`Biblioteca: ${response.count} hinos únicos (${response.added} novos).`);await refreshStatus();closeLayer();}
-  catch(e){toast('Falha ao importar JSON: '+e.message);}finally{input.value='';}}
+function researchAfterImport(){if($('search-input').value.trim()||state.searchFilters?.length)LiveSearch.submit();}
+async function importRemote(){
+  if(importingLibrary)return;setImportBusy(true);
+  const buttons=[$('import-remote'),$('settings-import'),$('upgrade-import')];buttons.forEach(b=>b.textContent='Importando…');
+  try{const r=await jsonRequest('/api/import-remote',{});await refreshStatus();
+    const count2027=r.collections?.icm2027||0;
+    toast(count2027?`Coleções 2018 atualizadas. ICM 2027 preservada: ${count2027} hinos.`:'Coleções 2018 atualizadas. ICM 2027 ainda não instalada: use Importar ICM 2027.');
+    if(count2027)closeLayer();researchAfterImport();}
+  catch(e){toast('Falha ao atualizar as coleções 2018. '+e.message);}
+  finally{setImportBusy(false);buttons[0].textContent='Importar coleções 2018';buttons[1].textContent='Atualizar coleções 2018';buttons[2].textContent='Adicionar Avulsos e CIA';}
+}
+async function importFile(input,expectedCollection){
+  const file=input.files?.[0];if(!file)return;if(importingLibrary){input.value='';return;}
+  if(file.size>12_000_000){toast('O arquivo precisa ter até 12 MB.');input.value='';return;}
+  setImportBusy(true);toast('Validando e indexando os hinos…');
+  try{const data=JSON.parse(await file.text());const response=await jsonRequest('/api/import',{data,expected_collection:expectedCollection});await refreshStatus();
+    const count2027=response.collections?.icm2027||0;
+    toast(response.imported_collections?.icm2027?`ICM 2027 instalada: ${count2027} hinos disponíveis.`:`Biblioteca: ${response.count} hinos únicos (${response.added} novos).`);
+    closeLayer();if(response.imported_collections?.icm2027){q('.quick-filters').open=false;$('official-category-panel').open=false;}researchAfterImport();}
+  catch(e){toast('Falha ao importar JSON: '+e.message);}finally{input.value='';setImportBusy(false);}
+}
 $('search-form').addEventListener('submit',ev=>{ev.preventDefault();LiveSearch.submit();});
 $('refine-form').addEventListener('submit',async ev=>{ev.preventDefault();const message=$('refine-input').value.trim();if(!message||state.busy)return;appendConversation('user',message);$('refine-input').value='';closeLayer();const success=await performSearch(message,{refine:true});appendConversation('assistant',success?`Pesquisa refinada: ${state.total} resultados. Acrescente outra restrição se necessário.`:'Não consegui refinar a pesquisa.');});
 $('open-refine').addEventListener('click',()=>{openLayer('refine');$('refine-input').focus();});
@@ -507,7 +530,8 @@ const CategoryFilters=(()=>{
   $('category-none').onclick=()=>apply([]);
   $('category-stage').onchange=()=>apply(state.searchSettings.officialCategories);
   $('category-done').onclick=()=>{$('official-category-panel').open=false;$('official-category-panel').querySelector('summary').focus();};
-  $('category-import-file').addEventListener('change',event=>importFile(event.target));
+  $('category-import-file').addEventListener('change',event=>importFile(event.target,'icm2027'));
+  for(const id of ['quick-import-icm2027','search-import-icm2027','settings-import-icm2027'])$(id).addEventListener('click',()=>{if(!importingLibrary)$('category-import-file').click();});
   // Exclusividade e fechamento da barra são coordenados pelo workspace abaixo.
   $('settings-search-reset').addEventListener('click',render);
   render();return {render};
@@ -1085,4 +1109,5 @@ if(window.NativeLab){
 refreshStatus().then(()=>{
   if(window.NativeLab)window.NativeLab.ready(new URLSearchParams(location.search).get('lab')||'');
 }).catch(e=>toast('Não foi possível acessar a base local: '+e.message));
+
 
