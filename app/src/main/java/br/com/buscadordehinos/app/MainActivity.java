@@ -42,6 +42,15 @@ public final class MainActivity extends Activity {
         harrierReady=false;
         if(harrierEngine!=null){try{harrierEngine.close();}catch(Exception ignored){}harrierEngine=null;}
     }
+    private static final String LAB_FINGERPRINT=BuildConfig.LAB_NATIVE_FINGERPRINT;
+    private final java.util.concurrent.atomic.AtomicBoolean labBusy=new java.util.concurrent.atomic.AtomicBoolean(false);
+    private android.content.SharedPreferences labPrefs;
+    private File labRoot;
+    private volatile File labAssets;
+    private volatile String labRevision="";
+    private final android.os.Handler labHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private android.app.AlertDialog labDialog;
+    private android.app.ProgressDialog labProgress;
     private WebView web;
     private ValueCallback<Uri[]> pendingFile;
     private byte[] pendingDictionaryBackup;
@@ -50,12 +59,19 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Color.rgb(21,72,62));
         getWindow().setNavigationBarColor(Color.rgb(250,250,248));
+        labRoot=new File(getFilesDir(),"lab-web");
+        labRoot.mkdirs();
+        labPrefs=getSharedPreferences("lab-ui", MODE_PRIVATE);
+        // An interrupted, unacknowledged trial must never trap the next launch.
+        if(labPrefs.getBoolean("pending",false)) labPrefs.edit().putString("active",labPrefs.getString("previous","")).putString("previous","").putBoolean("pending",false).commit();
+        selectLab(labPrefs.getString("active",""));
         web = new WebView(this);
         setContentView(web);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setAllowContentAccess(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -67,7 +83,7 @@ public final class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 String url=request.getUrl().toString();
                 String path=request.getUrl().getPath();
-                if (!"https".equals(request.getUrl().getScheme()) || !"appassets.androidplatform.net".equals(request.getUrl().getHost())) return null;
+                if (!"https".equals(request.getUrl().getScheme()) || !"appassets.androidplatform.net".equals(request.getUrl().getHost())) return forbidden();
                 if (path == null) return forbidden();
                 if ("/import/data.json".equals(path)) {
                     File data = new File(getFilesDir(), "colecao.json");
@@ -85,7 +101,17 @@ public final class MainActivity extends Activity {
                 String file=path.substring("/assets/".length());
                 if (file.isEmpty()) file="index.html";
                 try {
-                    return new WebResourceResponse(mimeType(file), "UTF-8", getAssets().open(file));
+                    File bundle=labAssets;
+                    // No per-file fallback: a page must use a single revision consistently.
+                    InputStream input;
+                    if(bundle!=null){if(!LabBundle.asset(file))return forbidden();input=new FileInputStream(new File(bundle,file));}
+                    else input=getAssets().open(file);
+                    WebResourceResponse response=new WebResourceResponse(mimeType(file), "UTF-8",input);
+                    java.util.Map<String,String> headers=new java.util.HashMap<>();
+                    headers.put("Cache-Control","no-store");
+                    if(file.endsWith(".html"))headers.put("Content-Security-Policy","frame-src 'none'; object-src 'none'; connect-src 'self'; base-uri 'self'");
+                    response.setResponseHeaders(headers);
+                    return response;
                 } catch (IOException ex) { return forbidden(); }
             }
         });
@@ -99,8 +125,101 @@ public final class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new ImportBridge(), "NativeHinos");
         web.addJavascriptInterface(new HarrierPackageBridge(), "NativeHarrierPackage");
-        web.loadUrl(HOST + "/assets/index.html");
+        web.addJavascriptInterface(new LabBridge(), "NativeLab");
+        loadLabPage();
     }
+    private void selectLab(String revision){
+        File dir=LabBundle.revision(revision)?new File(labRoot,revision):null;
+        if(LabBundle.complete(dir,LAB_FINGERPRINT)){labAssets=dir;labRevision=revision;}
+        else {labAssets=null;labRevision="";}
+    }
+    private void loadLabPage(){
+        if(web==null)return;
+        web.stopLoading();web.clearCache(true);
+        web.loadUrl(HOST+"/assets/index.html?lab="+labRevision);
+    }
+    private void rollbackLab(String revision){
+        if(labBusy.get())return;
+        if(!labPrefs.edit().putString("active",revision).putString("previous","").putBoolean("pending",false).commit()){
+            android.widget.Toast.makeText(this,"Não foi possível gravar a recuperação.",android.widget.Toast.LENGTH_LONG).show();return;
+        }
+        selectLab(revision);loadLabPage();
+    }
+    private void showLab(){
+        if(isDestroyed()||labBusy.get()||labDialog!=null&&labDialog.isShowing())return;
+        String previous=labPrefs.getString("previous", "");
+        String current=labRevision.isEmpty()?"Integrada ao APK":"Git · "+labRevision.substring(0,12);
+        String prior=LabBundle.complete(LabBundle.revision(previous)?new File(labRoot,previous):null,LAB_FINGERPRINT)?"Voltar à revisão anterior":"Restaurar versão do APK";
+        labDialog=new android.app.AlertDialog.Builder(this).setTitle("Laboratório Git")
+            .setMessage("Interface ativa: "+current+"\nAPK: "+BuildConfig.VERSION_NAME+"\nCanal: atualizações aprovadas no Git. A biblioteca e as configurações ficam neste aparelho.")
+            .setPositiveButton("Sincronizar",(d,w)->syncLab())
+            .setNeutralButton(prior,(d,w)->rollbackLab(previous))
+            .setNegativeButton("Fechar",null).create();
+        labDialog.show();
+    }
+    private void labMessage(String message){
+        if(!isDestroyed())new android.app.AlertDialog.Builder(this).setTitle("Laboratório Git").setMessage(message).setPositiveButton("OK",null).show();
+    }
+    private void syncLab(){
+        if(!labBusy.compareAndSet(false,true))return;
+        final android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        labProgress=progress;progress.setMessage("Verificando e baixando a revisão aprovada…");progress.setIndeterminate(true);progress.setCancelable(false);progress.show();
+        new Thread(()->{
+            File stage=null; String failure=null; String downloaded=null;
+            try{
+                LabBundle.Manifest manifest;
+                try(InputStream in=LabBundle.open("manifest.properties")){
+                    manifest=new LabBundle.Manifest(new java.io.ByteArrayInputStream(LabBundle.bounded(in,4096)),LAB_FINGERPRINT);
+                }
+                if(manifest.revision.equals(labRevision)||labRevision.isEmpty()&&manifest.revision.equals(BuildConfig.SOURCE_REVISION)){
+                    failure="Você já está na revisão aprovada mais recente.";
+                }else{
+                    byte[] bytes;try(InputStream in=LabBundle.open("bundle.zip")){bytes=LabBundle.bounded(in,manifest.bytes);}
+                    stage=new File(labRoot,"stage-"+java.util.UUID.randomUUID());
+                    LabBundle.extract(bytes,manifest,stage);
+                    File finalDir=new File(labRoot,manifest.revision);
+                    if(finalDir.exists())LabBundle.delete(finalDir);
+                    if(!stage.renameTo(finalDir))throw new IOException("Não foi possível instalar o pacote verificado.");
+                    downloaded=manifest.revision;
+                }
+            }catch(Exception e){failure=e.getMessage()==null?"Falha de sincronização.":e.getMessage();}
+            finally{if(stage!=null&&stage.exists())LabBundle.delete(stage);}
+            final String next=downloaded, message=failure;
+            runOnUiThread(()->{
+                labBusy.set(false);if(isDestroyed())return;progress.dismiss();labProgress=null;
+                if(next==null){labMessage(message);return;}
+                final String previous=labRevision;
+                if(!labPrefs.edit().putString("active",next).putString("previous",previous).putBoolean("pending",true).commit()) {labMessage("Não foi possível gravar a nova revisão. Versão atual preservada.");return;}
+                selectLab(next);loadLabPage();
+                labHandler.postDelayed(()->{
+                    if(!isDestroyed()&&next.equals(labRevision)&&labPrefs.getBoolean("pending",false)){
+                        rollbackLab(previous);labMessage("A nova interface não confirmou a inicialização. Revisão anterior restaurada.");
+                    }
+                },90000);
+            });
+        },"hinos-lab-sync").start();
+    }
+    private final class LabBridge{
+        @JavascriptInterface public String revision(){return labRevision.isEmpty()?"Integrada ao APK":labRevision;}
+        @JavascriptInterface public void open(){runOnUiThread(()->showLab());}
+        @JavascriptInterface public void ready(String revision){
+            runOnUiThread(()->{
+                if(isDestroyed()||!labRevision.equals(revision)||!labPrefs.getBoolean("pending",false))return;
+                if(!labPrefs.edit().putBoolean("pending",false).commit())return;
+                String previous=labPrefs.getString("previous", "");
+                File[] files=labRoot.listFiles();if(files!=null)for(File file:files)if(LabBundle.revision(file.getName())&&!file.getName().equals(labRevision)&&!file.getName().equals(previous))LabBundle.delete(file);
+                android.widget.Toast.makeText(MainActivity.this,"Revisão Git aplicada.",android.widget.Toast.LENGTH_SHORT).show();
+            });
+        }
+    }
+    // Native recovery remains available even if the downloaded JavaScript fails.
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event){
+        if(event.getKeyCode()==android.view.KeyEvent.KEYCODE_VOLUME_DOWN&&event.getAction()==android.view.KeyEvent.ACTION_DOWN&&event.getRepeatCount()>=3){
+            if(event.getRepeatCount()==3)showLab();return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
     private final class HarrierPackageBridge {
         private final HarrierPackage pack=HarrierPackage.get(getFilesDir());
         @JavascriptInterface public String status(){
@@ -235,7 +354,10 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy(){
         if(pendingFile!=null)pendingFile.onReceiveValue(null);
-        if(web!=null){web.removeJavascriptInterface("NativeHinos");web.removeJavascriptInterface("NativeVector");web.removeJavascriptInterface("NativeHarrierPackage");web.destroy();web=null;}
+        labHandler.removeCallbacksAndMessages(null);
+        if(labProgress!=null)labProgress.dismiss();
+        if(labDialog!=null)labDialog.dismiss();
+        if(web!=null){web.removeJavascriptInterface("NativeLab");web.removeJavascriptInterface("NativeHinos");web.removeJavascriptInterface("NativeVector");web.removeJavascriptInterface("NativeHarrierPackage");web.destroy();web=null;}
         closing=true;harrierReady=false;
         try{harrierExecutor.execute(this::closeHarrier);}catch(RuntimeException ignored){}
         harrierExecutor.shutdown();
@@ -337,3 +459,4 @@ public final class MainActivity extends Activity {
         }
     }
 }
+

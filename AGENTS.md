@@ -25,7 +25,7 @@ Por solicitação expressa do responsável pelo projeto, em 24/11/2026, a corres
 
 ## Regras para cada funcionalidade futura
 
-- Uma funcionalidade por etapa, com novo `versionCode` crescente, `versionName` identificável e um APK distinto.
+- Uma funcionalidade por etapa. Desde o laboratório 2.10.0, alterações apenas web recebem uma revisão Git distinta, passam pelos quatro gates de pré-build e publicam pacote web; não exigem novo APK. Alterações nativas exigem novo `versionCode` crescente, `versionName` identificável e APK auditado.
 - Incluir testes funcionais e casos negativos de contextos análogos; preservar resultados já bons.
 - Melhorar **a causa geral**; não criar exceções por hino, história, nome, código ou referência bíblica para fazer um benchmark passar.
 - Não colocar letras de hinos nem modelos opcionais de IA no APK padrão.
@@ -39,3 +39,11 @@ Por solicitação expressa do responsável pelo projeto, em 24/11/2026, a corres
 Consultar `docs/roadmap.md` ao planejar próximas versões. Funcionalidades registradas ali não devem ser tratadas como implementadas. A inclusão manual e por arquivo de novas letras, com indexação incremental local, é requisito futuro solicitado pelo responsável em 24/11/2026.
 
 O runtime ONNX ARM64 e o código do tokenizer (licença Apache-2.0) podem integrar o APK para executar o pacote externo Harrier. Pesos, dados externos ONNX, vocabulário do modelo e índice vetorial continuam proibidos no APK padrão. Fixtures sintéticas de conformidade são permitidas; não incluem letras da coletânea.
+
+
+## Canal Laboratório Git
+
+- Origem de desenvolvimento: `feat/icm2027-categorias`; canal público de distribuição: `lab-updates`. Somente o workflow aprovado publica o pacote integral da camada web.
+- A interface é servida na origem local existente, sem carregar páginas remotas no WebView. SHA-256, limites, lista de tipos e fingerprint nativo são obrigatórios; o pacote não contém coletâneas, dados pessoais ou modelos. Não alterar o fingerprint manualmente para aprovar incompatibilidades.
+- A sincronização é manual no aplicativo, mantém o APK embutido como recuperação e conserva a revisão anterior. Não migrar o banco local de forma destrutiva; qualquer migração futura deve ser reversível ou exigir versão nativa e backup.
+- Usar a versão auditada do APK para instalação inicial. O canal permite testes rápidos, não é uma distribuição estável com assinatura independente de pacotes. A confiança é o repositório GitHub autorizado e HTTPS.

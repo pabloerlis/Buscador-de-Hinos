@@ -85,6 +85,13 @@ for gate in ("sources", "static", "regressions", "relevance", "build_apk", "audi
 require("needs: [sources, static, regressions, relevance]" in workflow,
         "Compilação não depende de todos os agentes de pré-build")
 require("needs: build_apk" in workflow, "APK sem auditoria pós-build")
+for element in ("lab-panel", "lab-sync", "lab-revision"):
+    require(element in page.ids, "Controle do laboratório ausente: " + element)
+require("LAB_NATIVE_FINGERPRINT" in gradle and "LAB_NATIVE_FINGERPRINT" in activity, "Compatibilidade nativa do laboratório ausente")
+require("needs: [sources, static, regressions, relevance, build_apk, audit_apk]" in workflow, "Publicação web sem gates completos")
+for gate in ("sources", "static", "regressions", "relevance"):
+    require("needs." + gate + ".result == 'success'" in workflow, "Publicação sem exigir gate: " + gate)
+require("needs.audit_apk.result == 'success'" in workflow and "needs.audit_apk.result == 'skipped'" in workflow, "Publicação sem condicionar auditoria nativa")
 require("node tests/qa-metrics.js" in workflow, "Avaliação quantitativa não está no CI")
 require("continue-on-error: true" not in workflow, "Um dos agentes ignora falhas")
 require("retention-days: 1" in workflow, "Artefatos intermediários sem prazo curto")
@@ -97,3 +104,4 @@ if ERRORS:
         print("  -", error)
     sys.exit(1)
 print(f"AGENTE ESTÁTICO — APROVADO ({len(page.ids)} IDs HTML, {len(page.js)} scripts locais).")
+

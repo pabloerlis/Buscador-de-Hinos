@@ -3,6 +3,17 @@ def enableEmbeddings = providers.gradleProperty('enableEmbeddings').map { it.toB
 // Valores incorporados ao APK: independentes de conexão e da biblioteca importada.
 def sourceRevision = (System.getenv('BUILD_SOURCE_SHA') ?: System.getenv('GITHUB_SHA') ?: 'local').replaceAll('[^a-zA-Z0-9]', '')
 def buildDateUtc = java.time.Instant.now().toString()
+// Keep in sync with scripts/lab_bundle.py. Fingerprint only native inputs, not web assets.
+def nativePaths = ['build.gradle', 'settings.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle', 'app/src/main/assets/harrier-conformance.json']
+    .collect { rootProject.file(it) }.findAll { it.isFile() }
+nativePaths.addAll(fileTree('src/main') { exclude 'assets/**' }.files)
+def nativeDigest = java.security.MessageDigest.getInstance('SHA-256')
+def nativeRelative = { f -> rootProject.projectDir.toPath().relativize(f.toPath()).toString().replace('\\', '/') }
+nativePaths.sort { nativeRelative(it) }.each { f ->
+    def fileHash = java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
+    nativeDigest.update((nativeRelative(f) + '\u0000' + fileHash + '\n').getBytes('UTF-8'))
+}
+def labFingerprint = nativeDigest.digest().encodeHex().toString()
 android {
     namespace 'br.com.buscadordehinos.app'
     compileSdk 35
@@ -11,8 +22,9 @@ android {
         minSdk 24
         targetSdk 34
         ndk { abiFilters 'arm64-v8a' }
-        versionCode 81
-        versionName '2.9.1'
+        versionCode 82
+        versionName '2.10.0-lab'
+        buildConfigField 'String', 'LAB_NATIVE_FINGERPRINT', '"' + labFingerprint + '"'
         buildConfigField 'boolean', 'ENABLE_EMBEDDINGS', enableEmbeddings.toString()
         buildConfigField 'String', 'SOURCE_REVISION', '"' + (sourceRevision ?: 'local') + '"'
         buildConfigField 'String', 'BUILD_DATE_UTC', '"' + buildDateUtc + '"'
@@ -48,3 +60,4 @@ tasks.register('verifyHarrierTokenizer') {
     }
 }
 tasks.named('preBuild').configure { dependsOn('verifyHarrierTokenizer') }
+

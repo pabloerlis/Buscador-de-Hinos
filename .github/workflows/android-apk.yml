@@ -1,7 +1,7 @@
 name: Android APK - verificacao por agentes
 on:
   push:
-    branches: ['**']
+    branches-ignore: [lab-updates]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -16,8 +16,35 @@ jobs:
     name: "Agente 1 | Fontes e licencas"
     runs-on: ubuntu-latest
     timeout-minutes: 18
+    outputs:
+      native_build: ${{ steps.plan.outputs.native_build }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detectar necessidade de novo APK
+        id: plan
+        env:
+          SOURCE_BRANCH: ${{ github.ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          native_build=true
+          if [[ "$EVENT_NAME" == push && "$SOURCE_BRANCH" == refs/heads/feat/icm2027-categorias && "$BEFORE" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$BEFORE^{commit}"; then
+            git diff --name-only "$BEFORE" HEAD > /tmp/lab-changed-paths
+            # Changes exclusively to web assets, tests or documentation need no native build.
+            native_build=false
+            while IFS= read -r path; do
+              case "$path" in
+                app/src/main/assets/harrier-conformance.json) native_build=true ;;
+                app/src/main/assets/*|tests/*|docs/*|README.md) ;;
+                *) native_build=true ;;
+              esac
+            done < /tmp/lab-changed-paths
+          fi
+          echo "native_build=$native_build" >> "$GITHUB_OUTPUT"
       - name: Gerar Biblia Livre (fonte fixada por hash)
         run: python3 scripts/build_scripture_index.py
       - name: Gerar grafo biblico (fontes fixadas)
@@ -65,6 +92,11 @@ jobs:
         run: |
           javac -d /tmp/harrier-tests app/src/main/java/br/com/buscadordehinos/app/HarrierPackage.java tests/HarrierPackageTest.java
           java -cp /tmp/harrier-tests br.com.buscadordehinos.app.HarrierPackageTest
+      - name: Testar instalador de atualizacoes do laboratorio
+        run: |
+          javac -d /tmp/lab-tests app/src/main/java/br/com/buscadordehinos/app/LabBundle.java tests/LabBundleTest.java
+          java -cp /tmp/lab-tests br.com.buscadordehinos.app.LabBundleTest
+          python3 -m unittest discover -s scripts -p test_lab_bundle.py
       - name: Auditar interface, versao, licencas e bloqueio da compilacao
         run: python3 scripts/qa_static.py
       - name: Testar politica de certificado de atualizacao
@@ -131,6 +163,7 @@ jobs:
   build_apk:
     name: "Compilar apenas se os 4 agentes aprovarem"
     needs: [sources, static, regressions, relevance]
+    if: ${{ needs.sources.outputs.native_build == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -206,3 +239,44 @@ jobs:
           path: apk-candidate/app-debug.apk
           retention-days: 30
           if-no-files-found: error
+
+
+  publish_lab:
+    name: "Publicar pacote web aprovado no canal Git"
+    needs: [sources, static, regressions, relevance, build_apk, audit_apk]
+    if: ${{ always() && github.ref == 'refs/heads/feat/icm2027-categorias' && github.event_name != 'pull_request' && needs.sources.result == 'success' && needs.static.result == 'success' && needs.regressions.result == 'success' && needs.relevance.result == 'success' && ((needs.sources.outputs.native_build == 'false' && needs.build_apk.result == 'skipped' && needs.audit_apk.result == 'skipped') || (needs.build_apk.result == 'success' && needs.audit_apk.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: bible-indexes-qa
+          path: app/src/main/assets
+      - name: Gerar pacote integral da interface
+        run: python3 scripts/lab_bundle.py /tmp/lab-bundle "$GITHUB_SHA"
+      - name: Publicar canal atomico sem letras ou modelos
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Never publish a stale run after another source revision was pushed.
+          test "$(git ls-remote origin refs/heads/feat/icm2027-categorias | cut -f1)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # A separate worktree keeps generated indexes and source out of the channel.
+          if git ls-remote --exit-code origin refs/heads/lab-updates >/dev/null; then
+            git fetch origin refs/heads/lab-updates
+            git worktree add --detach /tmp/lab-channel FETCH_HEAD
+          else
+            git worktree add --detach /tmp/lab-channel HEAD
+            git -C /tmp/lab-channel checkout --orphan lab-updates
+            git -C /tmp/lab-channel rm -rf .
+          fi
+          cp /tmp/lab-bundle/{bundle.zip,manifest.properties} /tmp/lab-channel/
+          git -C /tmp/lab-channel add bundle.zip manifest.properties
+          git -C /tmp/lab-channel commit -m "Laboratorio: $GITHUB_SHA"
+          git -C /tmp/lab-channel push origin HEAD:refs/heads/lab-updates

@@ -1077,4 +1077,12 @@ const OfflineComparison=(()=>{
   $('modal-summary-ask').addEventListener('click',detail);
   return {refresh(){$('offline-compare').disabled=!state.lastResults.length;$('modal-summary-ask').disabled=!state.currentHymn;}};
 })();
-refreshStatus().catch(e=>toast('Não foi possível acessar a base local: '+e.message));
+if(window.NativeLab){
+  $('lab-panel').classList.remove('hidden');
+  $('lab-revision').textContent='Interface: '+window.NativeLab.revision();
+  $('lab-sync').addEventListener('click',()=>window.NativeLab.open());
+}
+refreshStatus().then(()=>{
+  if(window.NativeLab)window.NativeLab.ready(new URLSearchParams(location.search).get('lab')||'');
+}).catch(e=>toast('Não foi possível acessar a base local: '+e.message));
+

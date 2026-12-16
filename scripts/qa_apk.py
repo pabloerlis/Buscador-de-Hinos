@@ -13,6 +13,7 @@ import subprocess
 import sys
 import zipfile
 from signature_policy import inspect_signature
+from lab_bundle import native_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
 APK = Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/"app/build/outputs/apk/debug/app-debug.apk"
@@ -69,6 +70,8 @@ with zipfile.ZipFile(APK) as archive:
               "Catálogo de letras incorporado indevidamente: "+name)
     dex = b"".join(archive.read(name) for name in files if re.fullmatch(r"classes\d*\.dex",name))
     check(bool(dex),"APK sem classes Android DEX")
+    check(native_fingerprint().encode() in dex,"Fingerprint nativo do laboratório não corresponde à origem")
+    check(b"NativeLab" in dex,"Ponte de atualização do laboratório ausente")
     check(b"Pablo Erlis" in dex,"Crédito do desenvolvedor ausente do código nativo")
     check(version_name.encode() in dex,"Versão exibida no Sobre não incorporada no DEX")
     if expected_sha:
@@ -122,3 +125,4 @@ if errors:
     sys.exit(1)
 print(f"AGENTE APK — APROVADO: {version_name} ({version_code}), "
       f"{APK.stat().st_size} bytes, SHA256 {sha}")
+
